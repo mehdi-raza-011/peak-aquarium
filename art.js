@@ -141,6 +141,7 @@ function drawFish(c, kind, t, o = {}) {
     body(c, b, look, -42, 42, p, true); if (!look || !look.pat) { c.save(); c.beginPath(); p(c); c.clip(); shape(c, f, c => c.rect(-22, -50, 9, 100)); shape(c, f, c => c.rect(-5, -50, 7, 100)); for (const x of [-23, -12, -6, 3]) stroke(c, light(f, .6), 1.4, c => { c.moveTo(x, -50); c.lineTo(x, 50); }); c.restore(); }
     face(c, 18, -6, 10, t, o);
   }
+  if (o.hat) drawHat(c, kind, o.hat, t);
 }
 
 /* ---------- decorations: stand on 0,0 and rise to about -110 ---------- */

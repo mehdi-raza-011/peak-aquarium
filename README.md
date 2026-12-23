@@ -10,8 +10,10 @@ Open `index.html` in a browser. There is nothing to install or build. Your tanks
 
 - Raise ten kinds of fish. Feed them, scrub algae and pop coin bubbles.
 - Teach four tricks and put on a show.
-- Raise babies with blended colors and, sometimes, a rare pattern.
+- Hatch eggs into babies with blended colors and, sometimes, a rare pattern.
 - Unlock four tanks with four kinds of scenery and ten decorations.
+- Play two mini-games, Bubble Rush and Current Dash.
+- Dress fish in eight outfits and earn twelve badges.
 - Visit three neighbors and help look after their tanks.
 - Collect a daily bonus, finish daily jobs and empty Pip the clam.
 
@@ -20,6 +22,7 @@ Open `index.html` in a browser. There is nothing to install or build. Your tanks
 - `index.html`: page layout
 - `style.css`: interface styling
 - `art.js`: fish, decorations and scenery, all drawn in code
+- `extras.js`: outfits, eggs, badges and mini-games
 - `game.js`: game rules, prices, sound and music
 
 All art, names, sounds and music are original.

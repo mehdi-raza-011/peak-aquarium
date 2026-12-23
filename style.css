@@ -31,7 +31,7 @@ h1 { margin: 0 8px 0 0; font-size: 30px; line-height: 1; color: #fff; -webkit-te
 .icon.off span { filter: grayscale(1); }
 .icon .dot { position: absolute; top: 0; right: 4px; width: 16px; height: 16px; border: 3px solid var(--ink); border-radius: 50%; background: var(--coral); }
 .icon { position: relative; }
-#dock { position: absolute; right: 14px; top: 12px; bottom: 12px; display: grid; align-content: center; grid-auto-flow: column; grid-template-rows: repeat(5, auto); gap: 8px 10px; direction: rtl; pointer-events: none; }
+#dock { position: absolute; right: 14px; top: 12px; bottom: 12px; display: grid; align-content: center; grid-auto-flow: column; grid-template-rows: repeat(6, auto); gap: 6px 10px; direction: rtl; pointer-events: none; }
 #dock button { pointer-events: auto; direction: ltr; }
 #tools { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 18px; }
 #tools .icon span { width: 74px; height: 74px; }
@@ -67,12 +67,21 @@ input { font: inherit; width: 150px; padding: 7px 12px; border: 3px solid var(--
 #visit { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 18px; background: #e9ffd9; border: 3px solid var(--ink); border-radius: 24px; white-space: nowrap; }
 #toast { position: absolute; left: 50%; bottom: 136px; transform: translate(-50%, 12px); width: max-content; max-width: min(80%, 460px); padding: 10px 20px; text-align: center; background: var(--cream); border: 3px solid var(--ink); border-radius: 22px; opacity: 0; transition: .25s; pointer-events: none; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
-#party { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; background: #3a1f5c88; color: #fff; }
-#party strong { font-size: clamp(44px, 9vw, 84px); line-height: 1; color: var(--sun); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; animation: pop .5s; }
-#party p { margin: 0; font-size: 20px; max-width: 420px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+#party, #result { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; background: #3a1f5c88; color: #fff; }
+#party strong, #result strong { font-size: clamp(44px, 9vw, 84px); line-height: 1; color: var(--sun); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; animation: pop .5s; }
+#result .acts { justify-content: center; }
+#party p, #result p { margin: 0; font-size: 20px; max-width: 420px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 @keyframes pop { 0% { transform: scale(.3); } 70% { transform: scale(1.12); } }
 
+.grid.wide { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.card .bar { flex: none; }
+#arcade { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+#arcade .pill { font-size: 20px; white-space: pre; }
+#quit { margin-left: auto; pointer-events: auto; }
+.playing header, .playing #tools, .playing #dock, .playing #visit { visibility: hidden; }
+@media (max-height: 640px) and (min-width: 761px) { #dock .icon span { width: 44px; height: 44px; } #dock .icon svg { width: 27px; height: 27px; } }
 @media (max-width: 760px) {
+  #arcade .pill { font-size: 16px; }
   body { display: flex; flex-direction: column; }
   main { position: relative; inset: auto; flex: 1; min-height: 0; }
   header { top: 8px; left: 8px; right: 8px; gap: 6px; }
@@ -81,12 +90,13 @@ input { font: inherit; width: 150px; padding: 7px 12px; border: 3px solid var(--
   #purse { font-size: 16px; } .track { width: 44px; }
   #tools, #dock { position: static; transform: none; background: #1477b8; padding: 6px; }
   #tools { justify-content: center; gap: 22px; padding-bottom: 0; }
-  #dock { display: grid; direction: ltr; grid-auto-flow: row; grid-template: none / repeat(5, 1fr); gap: 4px; }
+  #dock { display: grid; direction: ltr; grid-auto-flow: row; grid-template: none / repeat(6, 1fr); gap: 4px 0; }
+  #dock .icon { font-size: 11px; }
   #tools .icon span { width: 52px; height: 52px; } #tools .icon svg { width: 34px; height: 34px; }
   #dock .icon span { width: 40px; height: 40px; } #dock .icon svg { width: 25px; height: 25px; }
   .icon { font-size: 12px; }
   #panel, #panel.small { left: 8px; right: 8px; top: 76px; bottom: auto; transform: none; width: auto; max-height: calc(100% - 270px); padding: 14px; }
-  .grid { grid-template-columns: 1fr 1fr; }
+  .grid, .grid.wide { grid-template-columns: 1fr 1fr; }
   #visit { top: 76px; white-space: normal; width: calc(100% - 16px); font-size: 14px; justify-content: space-between; }
   #toast { bottom: 14px; max-width: 92%; }
 }
