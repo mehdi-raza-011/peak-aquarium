@@ -4,37 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mid Aquarium</title>
-<meta name="description" content="A perfectly okay fish tank game.">
+<meta name="description" content="Raise cheerful fish, teach them tricks and visit the neighbors.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Mid Aquarium</h1>
-  <div class="stats">
-    <span title="Coins"><b id="coins">0</b> coins</span>
-    <span title="Level">Level <b id="level">1</b> <progress id="xp" max="1" value="0" aria-label="Progress to next level"></progress></span>
-    <span title="Water clarity">Water <b id="clean">100%</b></span>
-  </div>
-  <button id="mute" aria-pressed="false">Sound on</button>
-</header>
-
 <main>
   <canvas id="tank" aria-label="Your fish tank"></canvas>
+  <header>
+    <h1>Mid Aquarium</h1>
+    <div class="pill" id="purse"><canvas id="coinIcon" width="56" height="56" aria-hidden="true"></canvas><b id="coins">0</b><span class="sr">coins</span></div>
+    <div class="pill level"><b>Level <span id="level">1</span></b><div class="track"><i id="xp"></i></div></div>
+    <div class="pill">Water <b id="clean">100%</b></div>
+  </header>
+  <div id="visit" hidden></div>
   <div id="toast" role="status"></div>
-  <aside id="panel" hidden></aside>
 </main>
-
-<nav aria-label="Tools">
-  <button data-tool="hand" aria-pressed="true">Hand</button>
-  <button data-tool="feed" aria-pressed="false">Feed</button>
-  <button data-tool="scrub" aria-pressed="false">Scrub</button>
-  <i></i>
-  <button data-panel="today">Today</button>
-  <button data-panel="fish">Fish shop</button>
-  <button data-panel="decor">Decor</button>
-  <button data-panel="mine">My fish</button>
-  <button data-panel="help">Help</button>
-</nav>
+<nav id="tools" aria-label="Tools"></nav>
+<nav id="dock" aria-label="Menu"></nav>
+<aside id="panel" hidden></aside>
+<div id="party" hidden></div>
+<script src="art.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

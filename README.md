@@ -1,23 +1,25 @@
 # Mid Aquarium
 
-A perfectly okay fish tank game for the browser. Raise fish, feed them, scrub the glass, decorate, and help each one work its way up from Mid to Peak.
+A cheerful fish tank game for the browser. Raise fish, teach them tricks, decorate your tanks and help the neighbors.
 
 ## Play
 
-Open `index.html` in a browser. There is nothing to install or build. Your tank saves in that browser.
+Open `index.html` in a browser. There is nothing to install or build. Your tanks save in that browser.
 
 ## Things to do
 
-- Feed fish, scrub algae, pop coin bubbles and sell grown fish.
-- Teach four tricks by repeating signals, then put on a show.
-- Pair two grown fish for a baby with blended colors and, sometimes, a rare pattern.
-- Collect a daily bonus, finish three daily tasks and empty the lunchbox.
-- Pass vibe checks to rank a fish up from Mid to Peak.
+- Raise ten kinds of fish. Feed them, scrub algae and pop coin bubbles.
+- Teach four tricks and put on a show.
+- Raise babies with blended colors and, sometimes, a rare pattern.
+- Unlock four tanks with four kinds of scenery and ten decorations.
+- Visit three neighbors and help look after their tanks.
+- Collect a daily bonus, finish daily jobs and empty Pip the clam.
 
 ## Files
 
 - `index.html`: page layout
 - `style.css`: interface styling
-- `game.js`: game logic, art and sound (prices and species are at the top)
+- `art.js`: fish, decorations and scenery, all drawn in code
+- `game.js`: game rules, prices, sound and music
 
-All fish, decor and sounds are original and generated in code.
+All art, names, sounds and music are original.
