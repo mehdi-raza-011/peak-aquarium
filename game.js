@@ -16,6 +16,14 @@ const DECOR = {
   sofa: { name: 'Curbside sofa', cost: 320, joy: 10 },
   trophy: { name: '4th place trophy', cost: 700, joy: 16 },
 };
+// A trick is practised by repeating a sequence of signals. Levels run 0 to 3.
+const TRICKS = { flip: 'Slow flip', twirl: 'Desk-chair twirl', leap: 'Big leap', ring: 'Bubble ring' };
+const SIGNALS = [['ArrowLeft', '\u2190', 'Left'], ['ArrowUp', '\u2191', 'Up'], ['ArrowDown', '\u2193', 'Down'], ['ArrowRight', '\u2192', 'Right']];
+const PATTERNS = { spots: 1.4, stripes: 1.6, stars: 2.2 };
+const QUESTS = {
+  feed: ['Serve snacks', 10, 30], scrub: ['Scrub algae spots', 4, 35], pop: ['Pop coin bubbles', 6, 30],
+  train: ['Finish a trick practice', 2, 45], sell: ['Sell fish', 2, 40], show: ['Put on a show', 1, 40], box: ['Empty the lunchbox', 1, 25],
+};
 const RANKS = ['Mid', 'Decent', 'Solid', 'Peak'];
 const NAMES = 'Gary Doug Pam Lint Beans Kevin Tuesday Crouton Linda Stapler Moth Pickle Todd Gravel Brenda Soup'.split(' ');
 const KEY = 'mid-aquarium-v1';
@@ -26,19 +34,19 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-let S, W = 1, H = 1, tool = 'hand', view = null, selected = null, check = null;
+let S, W = 1, H = 1, tool = 'hand', view = null, selected = null, check = null, practice = null;
 let pellets = [], bubbles = [], drag = null, pointer = null, clock = 0;
 
 /* ---------- state ---------- */
 function newFish(kind, growth = 0) {
   return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), kind, name: pick(NAMES),
-    growth, food: 0.7, rank: 0, rest: 0, coin: rnd(10, 25),
+    growth, food: 0.7, rank: 0, rest: 0, tricks: {}, tired: 0, date: 0, look: null, coin: rnd(10, 25),
     x: rnd(.2, .8), y: rnd(.2, .65), tx: .5, ty: .5, dir: 1, wait: 0 };
 }
 function fresh() {
   return { coins: 60, xp: 0, level: 1, mute: false, at: Date.now(),
     fish: [newFish('blandfin', .5), newFish('blandfin')],
-    decor: [{ kind: 'fern', x: .16 }], algae: [], nextAlgae: 12 };
+    decor: [{ kind: 'fern', x: .16 }], algae: [], nextAlgae: 12, box: 10, stage: 0, day: '', streak: 0, quests: [] };
 }
 function load() {
   try {
@@ -46,7 +54,8 @@ function load() {
     if (d && Array.isArray(d.fish)) {
       d.fish = d.fish.filter(f => SPECIES[f.kind]);
       d.decor = d.decor.filter(o => DECOR[o.kind]);
-      return d;
+      d.fish.forEach(f => { f.tricks = f.tricks || {}; f.tired = f.tired || 0; f.date = f.date || 0; f.look = f.look || null; delete f.act; });
+      return { ...fresh(), ...d };
     }
   } catch (e) { /* unreadable save: start over */ }
   return fresh();
@@ -60,7 +69,9 @@ const clean = () => clamp(1 - S.algae.reduce((t, a) => t + a.a, 0) / 14, 0, 1);
 const joy = () => S.decor.reduce((t, d) => t + DECOR[d.kind].joy, 0);
 const mood = f => clamp(f.food * .6 + clean() * .4 + Math.min(joy(), 40) / 200, 0, 1);
 const moodWord = f => { const m = mood(f); return m > .75 ? 'Content' : m > .45 ? 'Fine, I guess' : 'Sulking'; };
-const price = f => Math.round(SPECIES[f.kind].sell * (.25 + .75 * f.growth) * (1 + f.rank * .35));
+const price = f => Math.round(SPECIES[f.kind].sell * (.25 + .75 * f.growth) * (1 + f.rank * .35) * (f.look && PATTERNS[f.look.pat] || 1) * (1 + skill(f) * .04));
+const skill = f => Object.values(f.tricks).reduce((a, b) => a + b, 0);
+const boxMax = () => 30 + S.level * 10;
 const need = () => 40 + S.level * 35;
 
 function addXp(n) {
@@ -78,9 +89,10 @@ function addAlgae() {
 }
 // Fish never die. Hungry fish sulk and stop growing.
 function live(dt) {
+  S.box = Math.min(boxMax(), S.box + dt / 10); S.stage = Math.max(0, S.stage - dt);
   for (const f of S.fish) {
     f.food = Math.max(0, f.food - dt / 200);
-    f.rest = Math.max(0, f.rest - dt);
+    for (const k of ['rest', 'tired', 'date']) f[k] = Math.max(0, f[k] - dt);
     if (f.food > .15) f.growth = Math.min(1, f.growth + dt / SPECIES[f.kind].grow * (.4 + .6 * mood(f)));
   }
   for (const a of S.algae) a.a = Math.min(1, a.a + dt / 90);
@@ -113,64 +125,104 @@ function shape(c, fill, path) { c.fillStyle = fill; c.beginPath(); path(c); c.fi
 const oval = (x, y, rx, ry) => c => c.ellipse(x, y, rx, ry, 0, 0, 7);
 const poly = (...p) => c => { c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); };
 
+function mix(a, b, t) {
+  const v = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = v(a), y = v(b);
+  return '#' + x.map((n, i) => Math.round(n + (y[i] - n) * t).toString(16).padStart(2, '0')).join('');
+}
+const light = (h, t) => mix(h, '#ffffff', t), dark = (h, t) => mix(h, '#2b2333', t);
+
 // Half-lidded eye: the house style.
 function eye(c, x, y, r, lid, sad) {
-  shape(c, '#fff8e8', oval(x, y, r, r));
-  shape(c, '#2b2333', oval(x + r * .3, y + r * .15, r * .5, r * .5));
-  c.fillStyle = lid; c.beginPath(); c.arc(x, y, r * 1.12, Math.PI, 0); c.lineTo(x + r * 1.12, y + (sad ? r * .3 : -r * .1)); c.closePath(); c.fill();
+  r *= 1.25;
+  shape(c, '#ffffff', oval(x, y, r, r));
+  shape(c, '#2b2333', oval(x + r * .25, y + r * .18, r * .58, r * .58));
+  shape(c, '#ffffff', oval(x + r * .45, y + r * .02, r * .2, r * .2));
+  c.fillStyle = lid; c.beginPath(); c.arc(x, y, r * 1.1, Math.PI, 0); c.lineTo(x + r * 1.1, y + (sad ? r * .3 : -r * .2)); c.closePath(); c.fill();
 }
 function mouth(c, x, y, w, sad) {
-  c.strokeStyle = '#2b2333'; c.lineWidth = 2.2; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y + (sad ? -4 : 2), x + w, y); c.stroke();
+  c.strokeStyle = '#2b2333'; c.lineWidth = 2.4; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y + (sad ? -4 : 5), x + w, y); c.stroke();
+}
+function star(c, x, y, r) { c.moveTo(x, y - r); for (let i = 1; i < 10; i++) { const a = i * Math.PI / 5, q = i % 2 ? r * .45 : r; c.lineTo(x + Math.sin(a) * q, y - Math.cos(a) * q); } c.closePath(); }
+// Glossy body: gradient, inherited pattern, then a highlight, all clipped to the outline.
+function bodyFill(c, color, look, top, bottom, path) {
+  const h = bottom - top, gr = c.createLinearGradient(0, top, 0, bottom);
+  gr.addColorStop(0, light(color, .4)); gr.addColorStop(.5, color); gr.addColorStop(1, dark(color, .22));
+  shape(c, gr, path);
+  c.save(); c.beginPath(); path(c); c.clip();
+  if (look && look.pat) {
+    c.fillStyle = look.ink; c.globalAlpha = .85;
+    for (let i = 0; i < 9; i++) {
+      const x = -34 + i * 9, y = top + h * [.3, .68, .45][i % 3];
+      c.beginPath();
+      if (look.pat === 'spots') c.ellipse(x, y, 4.5, 4.5, 0, 0, 7);
+      else if (look.pat === 'stripes') { if (i % 2) continue; c.rect(x - 3, top, 6, h); }
+      else star(c, x, y, 6);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  shape(c, 'rgba(255,255,255,.38)', oval(-6, top + h * .16, 24, h * .09));
+  c.restore();
 }
 // Draws a fish about 100 units long, facing right, centred on 0,0.
-function drawFish(c, kind, t, sad) {
-  const { body: b, fin: f } = SPECIES[kind], w = Math.sin(t * 6) * 7;
+function drawFish(c, kind, t, sad, look) {
+  const b = look ? look.body : SPECIES[kind].body, f = look ? look.fin : SPECIES[kind].fin, w = Math.sin(t * 6) * 7;
+  const lid = dark(b, .3), body = (top, bottom, path) => bodyFill(c, b, look, top, bottom, path);
   if (kind === 'blandfin') {
-    shape(c, f, poly(-30, 0, -54, -17 + w, -48, 0 + w, -54, 17 + w));
-    shape(c, f, poly(-12, -18, 6, -32, 14, -17));
-    shape(c, b, c => c.roundRect(-36, -21, 76, 42, 19));
-    shape(c, f, poly(-6, 5, -20, 17 + w / 2, 4, 14));
-    eye(c, 22, -5, 8, f, sad); mouth(c, 32, 9, 5, sad);
+    shape(c, f, c => { c.moveTo(-28, 0); c.quadraticCurveTo(-50, -30 + w, -58, -18 + w); c.quadraticCurveTo(-46, 0 + w, -58, 18 + w); c.quadraticCurveTo(-50, 30 + w, -28, 0); });
+    shape(c, f, c => { c.moveTo(-18, -18); c.quadraticCurveTo(-4, -42, 14, -18); });
+    body(-25, 25, c => c.roundRect(-38, -25, 80, 50, 25));
+    shape(c, dark(f, .12), oval(-10, 9 + w / 6, 11, 6));
+    eye(c, 20, -5, 8, lid, sad); mouth(c, 31, 11, 5, sad);
   } else if (kind === 'shrug') {
     shape(c, f, c => { c.moveTo(-18, 0); c.quadraticCurveTo(-40, -50 + w, -62, -30 + w); c.quadraticCurveTo(-44, 0, -62, 30 + w); c.quadraticCurveTo(-40, 50 + w, -18, 0); });
-    shape(c, b, poly(42, 2, 12, -26, -26, -10, -26, 10, 12, 26));
-    shape(c, f, poly(4, -20, -10, -44 - w, -16, -14)); shape(c, f, poly(4, 20, -10, 44 + w, -16, 14));
-    eye(c, 18, -4, 8, '#4f7b74', sad); mouth(c, 28, 9, 4, sad);
+    shape(c, f, c => { c.moveTo(8, -18); c.quadraticCurveTo(-2, -52 - w, -18, -40 - w); c.lineTo(-18, -12); });
+    shape(c, f, c => { c.moveTo(8, 18); c.quadraticCurveTo(-2, 52 + w, -18, 40 + w); c.lineTo(-18, 12); });
+    body(-27, 27, c => { c.moveTo(44, 2); c.quadraticCurveTo(26, -28, 4, -27); c.quadraticCurveTo(-24, -24, -28, 0); c.quadraticCurveTo(-24, 24, 4, 27); c.quadraticCurveTo(26, 28, 44, 2); });
+    eye(c, 17, -5, 8, lid, sad); mouth(c, 28, 10, 4, sad);
   } else if (kind === 'loaf') {
-    shape(c, f, poly(-34, 4, -54, -10 + w, -54, 18 + w));
-    shape(c, f, c => c.roundRect(-40, -26, 82, 56, 16));
-    shape(c, b, c => { c.roundRect(-36, -16, 74, 42, 12); c.roundRect(-40, -32, 82, 28, 14); });
-    c.strokeStyle = '#f0c98d'; c.lineWidth = 5; c.lineCap = 'round';
-    for (const x of [-22, -4, 14]) { c.beginPath(); c.moveTo(x, -26); c.lineTo(x + 7, -14); c.stroke(); }
-    shape(c, f, oval(-6, 14, 11, 5 + Math.abs(w) / 2));
-    eye(c, 24, -1, 8, f, sad); mouth(c, 30, 14, 5, sad);
+    shape(c, f, c => { c.moveTo(-32, 4); c.quadraticCurveTo(-52, -22 + w, -58, -8 + w); c.quadraticCurveTo(-50, 4 + w, -58, 18 + w); c.quadraticCurveTo(-50, 28 + w, -32, 4); });
+    body(-34, 30, c => { c.roundRect(-38, -20, 78, 50, 18); c.roundRect(-42, -34, 86, 32, 16); });
+    c.strokeStyle = light(b, .55); c.lineWidth = 5; c.lineCap = 'round';
+    for (const x of [-22, -4, 14]) { c.beginPath(); c.moveTo(x, -27); c.lineTo(x + 7, -15); c.stroke(); }
+    shape(c, f, oval(-8, 14, 11, 5 + Math.abs(w) / 2));
+    eye(c, 23, 0, 8, lid, sad); mouth(c, 30, 17, 5, sad);
   } else if (kind === 'noodle') {
     c.lineCap = 'round'; c.lineJoin = 'round';
-    const wave = () => { c.beginPath(); for (let x = -56; x <= 34; x += 5) c.lineTo(x, Math.sin(x / 13 - t * 5) * 9 * (34 - x) / 90); };
-    c.strokeStyle = b; c.lineWidth = 19; wave(); c.stroke();
-    c.strokeStyle = f; c.lineWidth = 3; c.setLineDash([7, 9]); wave(); c.stroke(); c.setLineDash([]);
-    shape(c, b, oval(36, 0, 17, 13));
-    shape(c, f, poly(22, 9, 30, 9, 28, 28, 25, 32, 21, 27)); // necktie
-    eye(c, 40, -4, 6, '#7d2c1b', sad); mouth(c, 45, 6, 3, sad);
+    const wave = o => { c.beginPath(); for (let x = -56; x <= 34; x += 5) c.lineTo(x, o + Math.sin(x / 13 - t * 5) * 9 * (34 - x) / 90); c.stroke(); };
+    c.strokeStyle = dark(b, .2); c.lineWidth = 23; wave(1); c.strokeStyle = b; c.lineWidth = 19; wave(-1);
+    c.strokeStyle = look && look.pat ? look.ink : f; c.lineWidth = look && look.pat ? 7 : 3; c.setLineDash(look && look.pat === 'stripes' ? [5, 11] : look && look.pat ? [.1, 12] : [7, 9]); wave(0); c.setLineDash([]);
+    body(-16, 16, oval(36, 0, 20, 16));
+    shape(c, f, poly(20, 12, 29, 12, 27, 31, 24, 35, 20, 30)); // necktie
+    eye(c, 40, -5, 6.5, lid, sad); mouth(c, 46, 7, 3, sad);
   } else if (kind === 'lamp') {
-    const gl = c.createRadialGradient(50, -30, 2, 50, -30, 40);
-    gl.addColorStop(0, 'rgba(242,193,78,.75)'); gl.addColorStop(1, 'rgba(242,193,78,0)');
-    shape(c, gl, oval(50, -30, 40, 40));
+    const gl = c.createRadialGradient(50, -30, 2, 50, -30, 44);
+    gl.addColorStop(0, 'rgba(255,220,110,.85)'); gl.addColorStop(1, 'rgba(255,220,110,0)');
+    shape(c, gl, oval(50, -30, 44, 44));
     c.strokeStyle = b; c.lineWidth = 4; c.beginPath(); c.moveTo(6, -24); c.quadraticCurveTo(24, -58, 50, -40); c.stroke();
     shape(c, f, poly(43, -42, 57, -42, 64, -26, 36, -26));
-    shape(c, '#7a659c', poly(-28, 0, -54, -20 + w, -46, 2 + w, -54, 22 + w));
-    shape(c, b, c => { c.moveTo(-36, 0); c.quadraticCurveTo(-10, -44, 32, -18); c.lineTo(40, 14); c.quadraticCurveTo(0, 42, -36, 0); });
-    shape(c, '#7a659c', poly(-10, 4, -28, 18 + w, -4, 16));
-    eye(c, 18, -6, 9, '#7a659c', sad); mouth(c, 28, 13, 8, sad);
+    const fin = light(b, .3);
+    shape(c, fin, c => { c.moveTo(-28, 0); c.quadraticCurveTo(-50, -32 + w, -58, -20 + w); c.quadraticCurveTo(-46, 2 + w, -58, 22 + w); c.quadraticCurveTo(-50, 32 + w, -28, 0); });
+    body(-30, 30, c => { c.moveTo(-36, 0); c.bezierCurveTo(-24, -38, 24, -38, 40, -6); c.quadraticCurveTo(46, 10, 34, 18); c.quadraticCurveTo(0, 42, -36, 0); });
+    shape(c, fin, oval(-10, 10 + w / 6, 11, 6));
+    eye(c, 17, -6, 9, fin, sad); mouth(c, 28, 13, 7, sad);
   } else {
-    c.strokeStyle = b; c.lineWidth = 5; c.lineCap = 'round';
+    c.strokeStyle = light(b, .2); c.lineWidth = 6; c.lineCap = 'round';
     for (let i = -2; i <= 2; i++) { c.beginPath(); for (let y = 0; y <= 40; y += 5) c.lineTo(i * 12 + Math.sin(y / 9 + t * 3 + i) * 4, y); c.stroke(); }
     const p = Math.sin(t * 3) * 3;
-    shape(c, b, c => { c.moveTo(-36 - p, 6); c.bezierCurveTo(-36, -52 + p, 36, -52 + p, 36 + p, 6); c.quadraticCurveTo(0, 18, -36 - p, 6); });
-    shape(c, f, oval(-15, -20, 6, 4)); shape(c, f, oval(-22, -7, 3, 3));
-    eye(c, 2, -8, 7, '#a85e70', sad); eye(c, 20, -8, 7, '#a85e70', sad); mouth(c, 12, 5, 4, sad);
+    body(-40, 14, c => { c.moveTo(-36 - p, 6); c.bezierCurveTo(-36, -56 + p, 36, -56 + p, 36 + p, 6); c.quadraticCurveTo(0, 18, -36 - p, 6); });
+    eye(c, 0, -8, 7, lid, sad); eye(c, 20, -8, 7, lid, sad); mouth(c, 11, 6, 4, sad);
   }
+}
+// The lost lunchbox slowly fills with coins.
+function drawBox(c, full) {
+  if (full > .15) for (let i = 0; i < Math.ceil(full * 7); i++) shape(c, i % 2 ? '#ffd35c' : '#e9a92c', oval(-27 + i * 9, -44 - (i % 3) * 5, 8, 8));
+  c.strokeStyle = '#2b2333'; c.lineWidth = 5; c.beginPath(); c.arc(0, -78, 13, Math.PI, 0); c.stroke();
+  c.save(); c.translate(0, full > .15 ? -20 : 0); shape(c, '#ff8f6b', c => c.roundRect(-40, -78 + 20, 80, 20, [14, 14, 3, 3])); c.restore();
+  shape(c, '#f0633f', c => c.roundRect(-40, -40, 80, 40, 6));
+  shape(c, '#fff4dc', c => c.roundRect(-24, -30, 48, 18, 4));
+  c.fillStyle = '#2b2333'; c.font = '700 12px Georgia'; c.textAlign = 'center'; c.fillText('LUNCH', 0, -17);
 }
 // Decor stands on 0,0 and rises to about -90.
 function drawDecor(c, kind, t) {
@@ -203,17 +255,26 @@ const floorY = () => H * .9;
 function draw() {
   const u = unit(), c = clean();
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#5fa39a'); sky.addColorStop(1, '#234f58');
+  sky.addColorStop(0, '#8fe9dc'); sky.addColorStop(.5, '#35bdc4'); sky.addColorStop(1, '#1b83a6');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  // The room beyond the glass: a window and a shelf.
-  g.fillStyle = 'rgba(243,230,207,.13)';
-  g.fillRect(W * .6, H * .1, W * .11, H * .3); g.fillRect(W * .72, H * .1, W * .11, H * .3);
-  g.fillStyle = 'rgba(30,40,50,.16)'; g.fillRect(W * .08, H * .46, W * .34, H * .02);
-  [.1, .13, .15, .19, .22, .3, .33].forEach((x, i) => g.fillRect(W * x, H * (.46 - .1 - (i % 3) * .02), W * .018, H * (.1 + (i % 3) * .02)));
+  // Slow light beams, far dunes and swaying weeds
+  for (let i = 0; i < 5; i++) {
+    const x = W * (.05 + i * .22) + Math.sin(clock * .25 + i * 2) * W * .03;
+    const beam = g.createLinearGradient(0, 0, 0, H * .85); beam.addColorStop(0, 'rgba(255,255,230,.26)'); beam.addColorStop(1, 'rgba(255,255,230,0)');
+    shape(g, beam, poly(x, 0, x + W * .07, 0, x + W * .2, H * .85, x + W * .03, H * .85));
+  }
+  shape(g, 'rgba(20,110,150,.35)', q => { q.moveTo(0, H); q.lineTo(0, H * .7); q.quadraticCurveTo(W * .2, H * .55, W * .42, H * .74); q.quadraticCurveTo(W * .7, H * .6, W, H * .76); q.lineTo(W, H); });
+  g.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const x = W * (.03 + (i * .6180339 % 1) * .94), h = H * (.13 + (i * .37 % 1) * .17), sw = Math.sin(clock * .9 + i) * 14 * u;
+    g.strokeStyle = i % 3 ? 'rgba(32,140,120,.55)' : 'rgba(235,110,120,.45)'; g.lineWidth = 11 * u;
+    g.beginPath(); g.moveTo(x, H * .9); g.bezierCurveTo(x - 14 * u, H * .9 - h * .4, x + 14 * u + sw / 2, H * .9 - h * .7, x + sw, H * .9 - h); g.stroke();
+  }
   // Pebble floor
-  shape(g, '#8a6a58', q => { q.moveTo(0, H); q.lineTo(0, H * .88); q.quadraticCurveTo(W * .3, H * .84, W * .55, H * .88); q.quadraticCurveTo(W * .8, H * .91, W, H * .86); q.lineTo(W, H); });
-  for (let i = 0; i < 70; i++) shape(g, ['#a98570', '#6f5347', '#c4a284'][i % 3], oval(W * ((i * .6180339) % 1), H * (.915 + (i * .37 % 1) * .08), 8 * u, 5 * u));
+  shape(g, '#f0cd92', q => { q.moveTo(0, H); q.lineTo(0, H * .88); q.quadraticCurveTo(W * .3, H * .84, W * .55, H * .88); q.quadraticCurveTo(W * .8, H * .91, W, H * .86); q.lineTo(W, H); });
+  for (let i = 0; i < 70; i++) shape(g, ['#ff9d7a', '#fff0cf', '#7fcfc4', '#dba964'][i % 4], oval(W * ((i * .6180339) % 1), H * (.915 + (i * .37 % 1) * .08), 8 * u, 5 * u));
 
+  g.save(); g.translate(W * .5, floorY() + 14 * u); g.scale(u, u); drawBox(g, S.box / boxMax()); g.restore();
   for (const d of S.decor) { g.save(); g.translate(d.x * W, floorY() + 8 * u); g.scale(u * 1.35, u * 1.35); drawDecor(g, d.kind, clock); g.restore(); }
   for (const p of pellets) shape(g, '#e0a02f', oval(p.x * W, p.y * H, 4.5 * u, 4 * u));
   for (const f of S.fish) {
@@ -221,7 +282,13 @@ function draw() {
     g.save(); g.translate(f.x * W, f.y * H + Math.sin(clock * 2 + f.x * 9) * 3);
     if (selected === f.id) { g.strokeStyle = '#f3e6cf'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.ellipse(0, 0, 72 * s, 56 * s, 0, 0, 7); g.stroke(); g.setLineDash([]); }
     if (f.food < .3) { g.fillStyle = '#f3e6cf'; g.font = `700 ${15 * u}px "Trebuchet MS"`; g.textAlign = 'center'; g.fillText('hungry', 0, -54 * s); }
-    g.scale(s * f.dir, s); drawFish(g, f.kind, clock + f.y * 5, sad); g.restore();
+    if (f.act) {
+      const q = clamp(f.act.t / 1.3, 0, 1), e = q * q * (3 - 2 * q);
+      if (f.act.kind === 'flip') g.rotate(e * Math.PI * 2 * Math.sign(f.dir || 1));
+      if (f.act.kind === 'twirl') g.scale(Math.cos(e * Math.PI * 4), 1);
+      if (f.act.kind === 'leap') { g.translate(0, -Math.sin(q * Math.PI) * H * .22); g.rotate((q - .5) * 1.2 * Math.sign(f.dir || 1)); }
+    }
+    g.scale(s * f.dir, s); drawFish(g, f.kind, clock + f.y * 5, sad, f.look); g.restore();
   }
   for (const b of bubbles) {
     const x = b.x * W, y = b.y * H, r = b.r * u;
@@ -246,6 +313,7 @@ function step(dt) {
   for (const p of pellets) { p.y = Math.min(.92, p.y + dt * .07); p.age += dt; }
   for (const p of pellets) if (p.age > 24) { p.gone = true; addAlgae(); } // leftovers rot
   for (const f of S.fish) {
+    if (f.act && (f.act.t += dt) > 1.3) delete f.act;
     let target = null, best = 9;
     if (f.food < .95) for (const p of pellets) { const d = Math.hypot(p.x - f.x, p.y - f.y); if (!p.gone && d < best) { best = d; target = p; } }
     if (target) { f.tx = target.x; f.ty = target.y; f.wait = 0; }
@@ -256,7 +324,7 @@ function step(dt) {
       f.x += dx / d * v; f.y += dy / d * v;
       if (Math.abs(dx) > .01) f.dir = clamp(f.dir + Math.sign(dx) * dt * 5, -1, 1);
     } else if (Math.abs(f.dir) < 1) f.dir = f.dir < 0 ? -1 : 1;
-    if (target && best < .035) { target.gone = true; f.food = Math.min(1, f.food + .22); addXp(1); beep([220], 'sine'); }
+    if (target && best < .035) { target.gone = true; f.food = Math.min(1, f.food + .22); addXp(1); did('feed'); beep([220], 'sine'); }
     if (f.growth >= .4 && mood(f) > .45 && (f.coin -= dt) <= 0) {
       f.coin = rnd(18, 34);
       bubbles.push({ x: f.x, y: f.y, r: 17, coins: Math.max(1, Math.round(SPECIES[f.kind].sell * .04 * (1 + f.rank * .5))) });
@@ -280,7 +348,8 @@ const bar = v => { const b = el('b'); b.style.width = Math.round(v * 100) + '%';
 
 function show(name) {
   if (name !== 'check') check = null;
-  if (name !== 'one' && name !== 'check') selected = null;
+  if (name !== 'practice') practice = null;
+  if (!['one', 'check', 'practice', 'tricks', 'pair'].includes(name)) selected = null;
   view = name; panel.replaceChildren(); panel.hidden = !name;
   if (!name) return;
   const title = t => panel.append(el('h2', { textContent: t }), el('button', { className: 'close', textContent: 'Close', onclick: () => show(null) }));
@@ -302,21 +371,59 @@ function show(name) {
     }
   } else if (name === 'mine') {
     title(`My fish (${S.fish.length} of ${capacity()})`);
-    for (const f of S.fish) panel.append(el('div', { className: 'row' }, icon(q => drawFish(q, f.kind, 0), .95, 50),
-      el('div', {}, el('b', { textContent: f.name }), el('small', { textContent: `${RANKS[f.rank]} ${SPECIES[f.kind].name}` })),
+    for (const f of S.fish) panel.append(el('div', { className: 'row' }, icon(q => drawFish(q, f.kind, 0, false, f.look), .95, 50),
+      el('div', {}, el('b', { textContent: f.name }), el('small', { textContent: `${RANKS[f.rank]} ${kindName(f)}` })),
       el('button', { textContent: 'View', ariaLabel: `View ${f.name}`, onclick: () => openFish(f) })));
   } else if (name === 'one') {
     const f = S.fish.find(f => f.id === selected); if (!f) return show(null);
     const top = f.rank === RANKS.length - 1, young = f.growth < .5;
     title(f.name);
     panel.append(
-      el('p', { textContent: `${RANKS[f.rank]} ${SPECIES[f.kind].name}. ${moodWord(f)}.` }),
+      el('p', { textContent: `${RANKS[f.rank]} ${kindName(f)}. ${moodWord(f)}.` }),
       el('p', { textContent: f.growth >= 1 ? 'Fully grown' : `Growth ${Math.floor(f.growth * 100)}%` }), bar(f.growth),
       el('p', { textContent: `Fullness ${Math.round(f.food * 100)}%` }), bar(f.food),
       el('div', { className: 'acts' },
         el('button', { textContent: top ? 'Already Peak' : young ? 'Too young to vibe' : f.rest > 0 ? `Resting ${Math.ceil(f.rest)}s` : 'Vibe check', disabled: top || young || f.rest > 0, onclick: () => startCheck(f) }),
+        el('button', { textContent: 'Tricks', onclick: () => show('tricks') }),
+        el('button', { textContent: f.growth < 1 ? 'Pair up when grown' : f.date > 0 ? `Pair up in ${Math.ceil(f.date)}s` : 'Pair up', disabled: f.growth < 1 || f.date > 0, onclick: () => show('pair') }),
         el('button', { textContent: `Sell for ${price(f)}`, onclick: () => sell(f) }),
         el('button', { textContent: 'Rename', onclick: () => rename(f) })));
+  } else if (name === 'tricks') {
+    const f = S.fish.find(f => f.id === selected); if (!f) return show(null);
+    title(`${f.name}'s tricks`);
+    panel.append(el('p', { textContent: f.growth < .4 ? 'Too small to train yet. Try again at 40% growth.' : f.tired > 0 ? `Catching breath for ${Math.ceil(f.tired)}s.` : 'Watch the signals, then repeat them. Tricks raise the sale price and earn coins in shows.' }));
+    for (const [k, label] of Object.entries(TRICKS)) {
+      const lv = f.tricks[k] || 0;
+      panel.append(el('div', { className: 'row' }, el('div', {}, el('b', { textContent: label }), el('small', { textContent: `Skill ${lv} of 3` })),
+        lv ? el('button', { textContent: 'Do it', ariaLabel: `Perform ${label}`, onclick: () => perform(f, k) }) : '',
+        el('button', { textContent: lv === 3 ? 'Mastered' : 'Practise', ariaLabel: `Practise ${label}`, disabled: lv === 3 || f.growth < .4 || f.tired > 0, onclick: () => startPractice(f, k) })));
+    }
+    panel.append(el('div', { className: 'acts' }, el('button', { textContent: 'Back', onclick: () => show('one') })));
+  } else if (name === 'practice') {
+    const k = practice;
+    title(TRICKS[k.trick]);
+    k.info = el('p', { textContent: 'Watch closely.', role: 'status' });
+    k.keys = SIGNALS.map((sg, i) => el('button', { textContent: sg[1], ariaLabel: sg[2], disabled: true, onclick: () => signal(i) }));
+    panel.append(k.info, el('div', { className: 'signals' }, ...k.keys));
+  } else if (name === 'pair') {
+    const f = S.fish.find(f => f.id === selected); if (!f) return show(null);
+    title(`Pair up ${f.name}`);
+    const mates = S.fish.filter(m => m !== f && m.growth >= 1 && m.date <= 0);
+    panel.append(el('p', { textContent: mates.length ? 'Any two grown fish can pair. The baby blends their colors, and sometimes gets a rare pattern.' : 'No other grown fish is free right now.' }));
+    for (const m of mates) panel.append(el('div', { className: 'row' }, icon(q => drawFish(q, m.kind, 0, false, m.look), .95, 50),
+      el('div', {}, el('b', { textContent: m.name }), el('small', { textContent: kindName(m) })),
+      el('button', { textContent: pairCost(f, m), ariaLabel: `Pair with ${m.name} for ${pairCost(f, m)} coins`, onclick: () => pair(f, m) })));
+    panel.append(el('div', { className: 'acts' }, el('button', { textContent: 'Back', onclick: () => show('one') })));
+  } else if (name === 'today') {
+    title('Today');
+    panel.append(el('p', { textContent: `Day ${S.streak} in a row. Tomorrow's bonus is ${bonus(S.streak + 1)} coins.` }));
+    for (const q of S.quests) {
+      const [label, goal, prize] = QUESTS[q.k], ready = q.n >= goal;
+      panel.append(el('div', { className: 'row' }, el('div', {}, el('b', { textContent: label }), el('small', { textContent: `${Math.min(q.n, goal)} of ${goal}` }), bar(Math.min(1, q.n / goal))),
+        el('button', { textContent: q.got ? 'Claimed' : `+${prize}`, ariaLabel: q.got ? 'Claimed' : `Claim ${prize} coins`, disabled: q.got || !ready, onclick: () => { q.got = true; S.coins += prize; addXp(12); beep([523, 659, 784]); save(); show('today'); } })));
+    }
+    panel.append(el('p', { textContent: S.stage > 0 ? `The stage is free again in ${Math.ceil(S.stage / 60)} min.` : 'The stage is free. Any fish that knows a trick can perform.' }),
+      el('div', { className: 'acts' }, el('button', { textContent: 'Put on a show', disabled: S.stage > 0, onclick: putOnShow })));
   } else if (name === 'check') {
     title('Vibe check');
     const zone = el('div', { className: 'zone' }), pin = el('div', { className: 'pin' });
@@ -327,14 +434,71 @@ function show(name) {
     go.focus();
   } else {
     title('How it works');
-    for (const t of ['Feed: tap the water to drop food. It\'s free, but leftovers turn into algae.', 'Scrub: drag over algae to clean the glass.', 'Hand: pop coin bubbles, tap a fish to see it, drag decor around.', 'Fed fish in clean water grow faster. Sell them grown for a profit.', 'Pass vibe checks to rank a fish from Mid to Peak. Higher ranks sell for more.', 'Fish never die here. They just get disappointed.'])
+    for (const t of ['Feed: tap the water to drop food. It\'s free, but leftovers turn into algae.', 'Scrub: drag over algae to clean the glass.', 'Hand: pop coin bubbles, tap a fish to see it, drag decor around.', 'Fed fish in clean water grow faster. Sell them grown for a profit.', 'Tricks: tap a fish, then practise by repeating the signals. Trained fish can put on a show from Today.', 'Pair up two grown fish for a baby with blended colors.', 'The lunchbox on the floor fills with coins. Tap it with the Hand.', 'Pass vibe checks to rank a fish from Mid to Peak. Higher ranks sell for more.', 'Fish never die here. They just get disappointed.'])
       panel.append(el('p', { textContent: t }));
     let sure = false;
     panel.append(el('div', { className: 'acts' }, el('button', { textContent: 'Start over', onclick: e => {
       if (!sure) { sure = true; e.target.textContent = 'Erase my tank?'; return; }
-      S = fresh(); pellets = []; bubbles = []; save(); show(null); say('Fresh tank.');
+      S = fresh(); pellets = []; bubbles = []; daily(); show(null); say('Fresh tank.');
     } })));
   }
+}
+/* ---------- tricks, pairing, daily rewards ---------- */
+const kindName = f => (f.look && f.look.pat ? { spots: 'spotted ', stripes: 'striped ', stars: 'starry ' }[f.look.pat] : '') + SPECIES[f.kind].name;
+function perform(f, kind) {
+  f.act = { kind, t: 0 }; beep([440, 660, 550, 880]);
+  if (kind === 'ring') for (let i = 0; i < 14; i++) bubbles.push({ x: f.x + Math.cos(i * .449) * 60 * unit() / W, y: f.y - .08 + Math.sin(i * .449) * 60 * unit() / H, r: 6, coins: 0 });
+}
+function startPractice(f, trick) {
+  const seq = Array.from({ length: 3 + (f.tricks[trick] || 0) }, () => Math.floor(Math.random() * 4));
+  practice = { f, trick, seq, at: 0, open: false }; show('practice');
+  const k = practice;
+  seq.forEach((n, i) => {
+    setTimeout(() => { if (practice === k) { k.keys[n].classList.add('lit'); beep([330 + n * 90]); } }, 600 + i * 650);
+    setTimeout(() => k.keys[n].classList.remove('lit'), 1030 + i * 650);
+  });
+  setTimeout(() => { if (practice === k) { k.open = true; k.keys.forEach(b => { b.disabled = false; }); k.info.textContent = 'Your turn. Tap them in the same order.'; k.keys[0].focus(); } }, 600 + seq.length * 650);
+}
+function signal(n) {
+  const k = practice; if (!k || !k.open) return;
+  beep([330 + n * 90]);
+  if (k.seq[k.at] !== n) { k.f.tired = 15; say(`${k.f.name} did something else entirely.`); return show('tricks'); }
+  if (++k.at < k.seq.length) { k.info.textContent = `${k.at} of ${k.seq.length}. Keep going.`; return; }
+  k.f.tricks[k.trick] = (k.f.tricks[k.trick] || 0) + 1; k.f.tired = 30;
+  addXp(12); did('train'); perform(k.f, k.trick); say(`${k.f.name} improved at the ${TRICKS[k.trick].toLowerCase()}.`); save(); show('tricks');
+}
+function putOnShow() {
+  const cast = S.fish.filter(skill);
+  if (!cast.length) return say('No one knows a trick yet. Tap a fish and choose Tricks.');
+  let i = 0, total = 0;
+  for (const f of cast) {
+    total += Math.round(skill(f) * 6 * (1 + f.rank * .25));
+    for (const k in f.tricks) setTimeout(() => { if (S.fish.includes(f)) perform(f, k); }, 300 + i++ * 450);
+  }
+  S.coins += total; S.stage = 240; addXp(10 + cast.length * 3); did('show'); save(); show(null);
+  say(`The show earned ${total} coins and some polite clapping.`);
+}
+const pairCost = (a, b) => Math.round((SPECIES[a.kind].cost + SPECIES[b.kind].cost) / 3);
+function pair(a, b) {
+  if (S.fish.length >= capacity()) return say('The tank is full. Sell someone or level up.');
+  if (!pay(pairCost(a, b))) return;
+  const la = a.look || SPECIES[a.kind], lb = b.look || SPECIES[b.kind], kid = newFish(pick([a, b]).kind);
+  const inherited = pick([a, b]).look, roll = Math.random();
+  const pat = inherited && inherited.pat && Math.random() < .5 ? inherited.pat : roll < .04 ? 'stars' : roll < .12 ? 'stripes' : roll < .24 ? 'spots' : '';
+  const body = mix(la.body, lb.body, rnd(.25, .75));
+  kid.look = { body, fin: mix(la.fin, lb.fin, rnd(.25, .75)), pat, ink: pat === 'stars' ? '#ffe27a' : pick(['#fff4dc', dark(body, .5), '#ff8f6b']) };
+  kid.x = (a.x + b.x) / 2; kid.y = (a.y + b.y) / 2; a.date = b.date = 180;
+  S.fish.push(kid); addXp(15); beep([392, 523, 659, 784]); openFish(kid);
+  say(`${a.name} and ${b.name} have a ${kindName(kid)}: ${kid.name}.${pat ? ' That pattern is rare!' : ''}`); save();
+}
+function did(k, n = 1) { for (const q of S.quests) if (q.k === k && !q.got) { const was = q.n; q.n += n; if (was < QUESTS[k][1] && q.n >= QUESTS[k][1]) say(`Task done: ${QUESTS[k][0].toLowerCase()}. Claim it in Today.`); } }
+const bonus = n => 10 + Math.min(n, 7) * 10;
+function daily() {
+  const now = new Date(), today = now.toDateString(); if (S.day === today) return false;
+  now.setDate(now.getDate() - 1);
+  S.streak = S.day === now.toDateString() ? S.streak + 1 : 1; S.day = today; S.coins += bonus(S.streak);
+  S.quests = Object.keys(QUESTS).sort(() => Math.random() - .5).slice(0, 3).map(k => ({ k, n: 0, got: false }));
+  say(`Daily bonus: ${bonus(S.streak)} coins.`); return true;
 }
 const capacity = () => 6 + S.level * 2;
 function pay(n) { if (S.coins < n) { say(`You need ${n - S.coins} more coins.`); beep([160, 130]); return false; } S.coins -= n; return true; }
@@ -351,7 +515,7 @@ function buyDecor(k) {
 function openFish(f) { selected = f.id; show('one'); }
 function sell(f) {
   const p = price(f); S.coins += p; S.fish = S.fish.filter(x => x !== f);
-  addXp(Math.round(4 + 14 * f.growth * (1 + f.rank))); beep([523, 659]); say(`${f.name} sold for ${p} coins.`); show(null); save();
+  did('sell'); addXp(Math.round(4 + 14 * f.growth * (1 + f.rank))); beep([523, 659]); say(`${f.name} sold for ${p} coins.`); show(null); save();
 }
 function rename(f) {
   const input = el('input', { value: f.name, maxLength: 16, ariaLabel: 'New name' });
@@ -379,7 +543,7 @@ function scrub(p) {
   const had = S.algae.length;
   for (const a of S.algae) if (Math.hypot((a.x - p.x) * W, (a.y - p.y) * H) < a.r * H + 30) a.a -= .09;
   S.algae = S.algae.filter(a => a.a > .02);
-  const n = had - S.algae.length; if (n) { addXp(2 * n); S.coins += n; beep([700, 880], 'sine'); }
+  const n = had - S.algae.length; if (n) { did('scrub', n); addXp(2 * n); S.coins += n; beep([700, 880], 'sine'); }
 }
 cv.addEventListener('pointerdown', e => {
   const p = pointer = at(e);
@@ -391,9 +555,13 @@ cv.addEventListener('pointerdown', e => {
   }
   const dist = o => Math.hypot((o.x - p.x) * W, (o.y - p.y) * H);
   const b = bubbles.find(b => b.coins && dist(b) < b.r * unit() + 10);
-  if (b) { bubbles = bubbles.filter(x => x !== b); S.coins += b.coins; addXp(1); return beep([660, 880]); }
+  if (b) { bubbles = bubbles.filter(x => x !== b); S.coins += b.coins; did('pop'); addXp(1); return beep([660, 880]); }
   const f = S.fish.filter(f => dist(f) < 52 * size(f) + 6).sort((a, b) => dist(a) - dist(b))[0];
   if (f) return openFish(f);
+  if (Math.abs(p.x - .5) * W < 44 * unit() && p.y * H > floorY() - 80 * unit()) {
+    const n = Math.floor(S.box); if (n < 5) return say('Just crumbs so far. Check back later.');
+    S.coins += n; S.box -= n; did('box'); beep([523, 659, 784]); say(`${n} coins from the lunchbox.`); return save();
+  }
   const d = [...S.decor].reverse().find(d => Math.abs(d.x - p.x) * W < 55 * unit() && p.y * H > floorY() - 125 * unit());
   if (d) drag = { d, off: d.x - p.x };
 });
@@ -405,7 +573,9 @@ for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { d
 cv.addEventListener('pointerleave', () => { pointer = null; });
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => show(view === b.dataset.panel ? null : b.dataset.panel));
-addEventListener('keydown', e => { if (e.key === 'Escape') show(null); });
+addEventListener('keydown', e => { if (e.key === 'Escape') show(null);
+  const n = SIGNALS.findIndex(x => x[0] === e.key); if (practice && n >= 0) { e.preventDefault(); signal(n); }
+});
 function muteLabel() { $('#mute').textContent = S.mute ? 'Sound off' : 'Sound on'; $('#mute').setAttribute('aria-pressed', S.mute); }
 $('#mute').onclick = () => { S.mute = !S.mute; muteLabel(); save(); };
 
@@ -423,11 +593,11 @@ function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   step(dt); draw(); hud();
   if (check) { check.t += dt * (.75 + check.f.rank * .2 + check.hits * .1); const m = check.t % 2; check.pos = m < 1 ? m : 2 - m; check.pin.style.left = check.pos * 100 + '%'; }
-  if ((slow += dt) > 5) { slow = 0; save(); }
+  if ((slow += dt) > 5) { slow = 0; daily(); save(); }
   requestAnimationFrame(frame);
 }
 // Refresh the open fish card without stealing focus from its buttons.
-setInterval(() => { if (view === 'one' && !panel.contains(document.activeElement) && !panel.matches(':hover')) show('one'); }, 1000);
+setInterval(() => { if ((view === 'one' || view === 'tricks') && !panel.contains(document.activeElement) && !panel.matches(':hover')) show('one'); }, 1000);
 addEventListener('pagehide', save);
 
 S = load();
@@ -436,5 +606,6 @@ if (away > 60) { for (let t = 0; t < away; t += 5) live(5); say('Welcome back. T
 muteLabel(); setTool('hand'); resize();
 let returning = false;
 try { returning = !!localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
-if (!returning) show('help');
+const newDay = daily();
+if (!returning) show('help'); else if (newDay) show('today');
 requestAnimationFrame(frame);
