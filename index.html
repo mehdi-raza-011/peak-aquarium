@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mid Aquarium</title>
+<meta name="description" content="A perfectly okay fish tank game.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Mid Aquarium</h1>
+  <div class="stats">
+    <span title="Coins"><b id="coins">0</b> coins</span>
+    <span title="Level">Level <b id="level">1</b> <progress id="xp" max="1" value="0" aria-label="Progress to next level"></progress></span>
+    <span title="Water clarity">Water <b id="clean">100%</b></span>
+  </div>
+  <button id="mute" aria-pressed="false">Sound on</button>
+</header>
+
+<main>
+  <canvas id="tank" aria-label="Your fish tank"></canvas>
+  <div id="toast" role="status"></div>
+  <aside id="panel" hidden></aside>
+</main>
+
+<nav aria-label="Tools">
+  <button data-tool="hand" aria-pressed="true">Hand</button>
+  <button data-tool="feed" aria-pressed="false">Feed</button>
+  <button data-tool="scrub" aria-pressed="false">Scrub</button>
+  <i></i>
+  <button data-panel="fish">Fish shop</button>
+  <button data-panel="decor">Decor</button>
+  <button data-panel="mine">My fish</button>
+  <button data-panel="help">Help</button>
+</nav>
+<script src="game.js"></script>
+</body>
+</html>
