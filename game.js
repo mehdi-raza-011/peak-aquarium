@@ -222,6 +222,7 @@ const btn = (text, onclick, cls = '', more = {}) => el('button', { className: `b
 const bar = v => { const b = el('b'); b.style.width = Math.round(v * 100) + '%'; return el('div', { className: 'bar' }, b); };
 const L = 'stroke="#3a1f5c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
 const ICONS = {
+  menu: `<path ${L} stroke-width="5" d="M8 11h24M8 20h24M8 29h24"/>`,
   hand: `<path ${L} fill="#ffe0c2" d="M12 30c-4-4-8-8-6-10s5 1 7 3V8c0-4 5-4 5 0v8c1-3 5-2 5 1 1-2 5-1 5 2 1-2 4-1 4 2v7c0 6-4 9-10 9-5 0-7-3-10-7z"/>`,
   feed: `<path ${L} fill="#ff8a5c" d="M10 14h20l-2 21H12z"/><path ${L} fill="#fff" d="M8 7h24v8H8z"/><path ${L} fill="#ffd23e" d="M15 26c3-5 8-5 10-1l3-3v8l-3-3c-2 4-7 4-10-1z"/>`,
   scrub: `<rect ${L} fill="#ffe14d" x="5" y="14" width="30" height="17" rx="5"/><path d="M7 26h26v2q0 2-3 2H10q-3 0-3-2z" fill="#5fd36a"/><circle ${L} fill="#fff" cx="13" cy="9" r="5"/><circle ${L} fill="#fff" cx="25" cy="8" r="4"/>`,
@@ -255,7 +256,7 @@ const grid = (...k) => el('div', { className: 'grid' }, ...k);
 const SMALL = ['one', 'tricks', 'practice', 'check', 'piece'];
 function show(name, arg) {
   if (name !== 'check') check = null; if (name !== 'practice') practice = null; if (!SMALL.includes(name) && name !== 'pair' && name !== 'dress') selected = null;
-  easel = []; view = name; panel.replaceChildren(); panel.hidden = !name; panel.className = SMALL.includes(name) ? 'small' : ''; if (!name) return; panel.scrollTop = 0;
+  openMenu(false); easel = []; view = name; panel.replaceChildren(); panel.hidden = !name; panel.className = SMALL.includes(name) ? 'small' : ''; if (!name) return; panel.scrollTop = 0;
   const title = t => panel.append(el('h2', { textContent: t }), el('button', { className: 'close', textContent: 'Close', onclick: () => show(null) })), text = t => panel.append(el('p', { textContent: t }));
   const f = mine().fish.find(f => f.id === selected); if (['one', 'tricks', 'pair', 'dress'].includes(name) && !f) return show(null);
   const buyBtn = (o, name, fn) => S.level < o.lvl ? btn(`Level ${o.lvl}`, null, '', { disabled: true, ariaLabel: `${name} unlocks at level ${o.lvl}` }) : btn(o.cost ? `${o.cost} coins` : 'Free', fn, S.coins >= o.cost ? 'go' : '', { ariaLabel: o.cost ? `Buy ${name} for ${o.cost} coins` : `Add ${name} for free` });
@@ -296,7 +297,7 @@ function show(name, arg) {
   } else if (EXTRA[name]) EXTRA[name](title, text, f);
   else {
     title('How to play');
-    for (const t of ['Your sand starts empty, so build it your way! Open Decorate: the basics are free.', 'Feed: tap the water to sprinkle food. Snacks left on the sand can sometimes grow algae.', 'Pricier fish get hungry sooner, from every 1:30 down to every 0:45.', 'Scrub: rub algae off the glass.', 'Hand: pop coin bubbles, tap a fish to open it, and drag or tap decorations.', 'Lamps and other lights: tap to switch them on or off, or press and hold to sell. They look best in Midnight Glow.', 'Pip the clam fills up with coins. Tap Pip to open the shell and collect them. A coin bobs above when the shell is full.', 'Grown fish sell for more, and so do trained fish, high ranks and rare patterns.', 'Dress up your fish: every outfit makes its wearer drop more coins.', 'Pip collects any coin you leave for 3 seconds, and Scrubby slowly eats algae. You can still do both faster yourself.', 'Pair two different kinds for a chance at a hybrid. The recipes are in Hybrids.', 'Follow the chapters in Levels for bigger prizes.', 'Eggs hatch on the sand. Tap them now and then to keep them warm.', 'Open Games for mini-games, and Badges to see what you can earn.', 'Look in Today for a daily bonus, small jobs and shows.', 'Click anywhere outside a menu to close it. Click a tool again, right-click or press Esc to go back to the Hand.', 'Fish never die here. They only get sad until you feed them.']) text(t);
+    for (const t of ['Your sand starts empty, so build it your way! Open Decorate: the basics are free.', 'Feed: tap the water to sprinkle food. Snacks left on the sand can sometimes grow algae.', 'Pricier fish get hungry sooner, from every 1:30 down to every 0:45.', 'Scrub: rub algae off the glass.', 'Hand: pop coin bubbles, tap a fish to open it, and drag or tap decorations.', 'Lamps and other lights: tap to switch them on or off, or press and hold to sell. They look best in Midnight Glow.', 'Pip the clam fills up with coins. Tap Pip to open the shell and collect them. A coin bobs above when the shell is full.', 'Grown fish sell for more, and so do trained fish, high ranks and rare patterns.', 'Dress up your fish: every outfit makes its wearer drop more coins.', 'Pip collects any coin you leave for 3 seconds, and Scrubby slowly eats algae. You can still do both faster yourself.', 'Pair two different kinds for a chance at a hybrid. The recipes are in Hybrids.', 'Follow the chapters in Levels for bigger prizes.', 'Eggs hatch on the sand. Tap them now and then to keep them warm.', 'Open Games for mini-games, and Badges to see what you can earn.', 'Look in Today for a daily bonus, small jobs and shows.', 'On a phone, everything else is under Menu at the top right.', 'Click anywhere outside a menu to close it. Click a tool again, right-click or press Esc to go back to the Hand.', 'Fish never die here. They only get sad until you feed them.']) text(t);
     let sure = false; panel.append(el('div', { className: 'acts' }, btn('Start over', e => { if (!sure) { sure = true; e.target.textContent = 'Really erase everything?'; return; } S = fresh(); clearTank(); daily(); save(); dockState(); show(null); })));
   }
 }
@@ -364,9 +365,13 @@ const TOOLS = { hand: ['Hand', '#ffb0bd'], feed: ['Feed', '#ffd23e'], scrub: ['S
 for (const [k, [label, q]] of Object.entries(TOOLS)) $('#tools').append(icon(k, label, q, () => { show(null); setTool(tool === k ? 'hand' : k); }));
 for (const [k, label, q] of [['today', 'Today', '#ffd23e'], ['fish', 'Fish shop', '#7fe3ee'], ['decor', 'Decorate', '#b6f0a0'], ['mine', 'My fish', '#ffc2d2'], ['tanks', 'Tanks', '#c9b5ff'], ['levels', 'Levels', '#a8ecb0'], ['hybrids', 'Hybrids', '#e2b8ff'], ['games', 'Games', '#ff9fae'], ['badges', 'Badges', '#ffe58a'], ['music', 'Music', '#9fc4ff'], ['sound', 'Sound', '#9fc4ff'], ['help', 'Help', '#fff0c8']])
   $('#dock').append(icon(k, label, q, () => { if (k === 'music') S.music = !S.music; else if (k === 'sound') S.mute = !S.mute; else return show(view === k ? null : k); dockState(); save(); }));
+// On phones the menu buttons fold away behind this one
+const dock = $('#dock'), menuBtn = icon('menu', 'Menu', '#ffd23e', () => { const open = !dock.classList.contains('open'); show(null); openMenu(open); }); menuBtn.id = 'menu'; menuBtn.setAttribute('aria-controls', 'dock'); menuBtn.setAttribute('aria-expanded', 'false'); dock.before(menuBtn);
+function openMenu(on) { dock.classList.toggle('open', on); menuBtn.setAttribute('aria-expanded', on); }
 function dockState() {
   const at = k => $(`#dock [data-k=${k}]`); for (const [k, on] of [['music', S.music], ['sound', !S.mute]]) { at(k).classList.toggle('off', !on); at(k).ariaLabel = `${k} ${on ? 'on' : 'off'}`; }
-  for (const [k, ready] of [['today', S.quests.some(q => !q.got && q.n >= QUESTS[q.k][1])], ['levels', chapterDone()]]) { const t = at(k), dot = t.querySelector('.dot'); if (ready && !dot) t.append(el('i', { className: 'dot' })); else if (!ready && dot) dot.remove(); }
+  const news = [['today', S.quests.some(q => !q.got && q.n >= QUESTS[q.k][1])], ['levels', chapterDone()]];
+  for (const [t, ready] of [...news.map(([k, on]) => [at(k), on]), [menuBtn, news.some(x => x[1])]]) { const dot = t.querySelector('.dot'); if (ready && !dot) t.append(el('i', { className: 'dot' })); else if (!ready && dot) dot.remove(); }
 }
 function setTool(t) { tool = t; for (const b of $('#tools').children) b.setAttribute('aria-pressed', b.dataset.k === t); cv.style.cursor = t === 'scrub' ? 'none' : t === 'feed' ? 'crosshair' : 'pointer'; }
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / W, y: (e.clientY - r.top) / H }; };
@@ -376,7 +381,7 @@ function scrub(p) {
   earn(gone.length, p.x * W, p.y * H); did('scrub', gone.length); addXp(2 * gone.length);
 }
 cv.addEventListener('pointerdown', e => {
-  if (e.button === 2) return; if (arcade) { pointer = at(e); if (arcade.kind === 'rush') rushTap(pointer); else arcade.ty = clamp(pointer.y, .1, .87); return; }
+  if (e.button === 2) return; if (dock.classList.contains('open')) return openMenu(false); if (arcade) { pointer = at(e); if (arcade.kind === 'rush') rushTap(pointer); else arcade.ty = clamp(pointer.y, .1, .87); return; }
   if (view) { const big = panel.className !== 'small'; show(null); if (big) return; }
   const p = pointer = at(e), t = T(), u = unit(); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
   if (tool === 'scrub') { drag = { scrub: true }; return scrub(p); }
@@ -397,7 +402,7 @@ $('#party').addEventListener('click', e => { if (e.target === e.currentTarget) e
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (arcade) return quitArcade(); if ($('#party').hidden && !view) setTool('hand'); $('#party').hidden = true; show(null); } const n = SIGNALS.findIndex(x => x[0] === e.key); if (practice && n >= 0) { e.preventDefault(); signal(n); } });
 
 /* ---------- the keeper's door ---------- */
-const DOOR = { salt: '5c757fd1343fa14a25c76a53d44bb120', mark: '356a6e505029d858f0d9874b5d33fb528b9e956d404b5b22c29e2619c97f7b7a' }, PLENTY = 999999;
+const DOOR = { salt: '0dc7cab911173b8a771d6e9fadcffd01', mark: '55b7257958354a20687f0c39a56519644b5a9f3e99235709b997bc32372c3490' }, PLENTY = 999999;
 async function fits(word) {
   const hex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), key = await crypto.subtle.importKey('raw', new TextEncoder().encode(word.trim().toLowerCase()), 'PBKDF2', false, ['deriveBits']);
   const out = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hex(DOOR.salt), iterations: 400000 }, key, 256); return [...new Uint8Array(out)].map(x => x.toString(16).padStart(2, '0')).join('') === DOOR.mark;
