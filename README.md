@@ -1,6 +1,6 @@
-# Mid Aquarium
+# Peak Aquarium
 
-## [Play the game](https://mehdi-raza-011.github.io/mid-aquarium/)
+## [Play the game](https://mehdi-raza-011.github.io/peak-aquarium/)
 
 A cheerful fish tank game for the browser. Raise fish, discover hybrids, teach tricks and decorate your tanks.
 
@@ -12,7 +12,7 @@ Use the link above on a computer or phone. To play from a download, open `index.
 
 - Raise twenty-eight kinds of sea life, from tiny fish to a pocket dolphin, and pair them to discover twelve hybrids.
 - Work through ten chapters of goals.
-- Unlock four tanks with six kinds of scenery and thirty-seven decorations, including lights you can switch on and off.
+- Unlock four tanks with six kinds of scenery and thirty-eight decorations, including lights you can switch on and off.
 - Teach four tricks and put on a show.
 - Play two mini-games, Bubble Rush and Current Dash.
 - Dress fish in eight outfits that earn extra coins, and collect twelve badges.

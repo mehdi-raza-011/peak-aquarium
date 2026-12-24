@@ -1,5 +1,5 @@
 'use strict';
-/* Mid Aquarium: an original fish tank game. Pictures live in art.js; all sound is synthesized here. */
+/* Peak Aquarium: an original fish tank game. Pictures live in art.js; all sound is synthesized here. */
 
 const SPECIES = {
   blandfin: { name: 'Button', cost: 20, sell: 48, grow: 60, lvl: 1, body: '#ff9f45', fin: '#ffd84d', note: 'Round, bright and always hungry.' },

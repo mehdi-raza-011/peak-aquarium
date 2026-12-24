@@ -119,5 +119,34 @@ const GLOW = {
   light(c, t, on) { if (!on) shape(c, 'rgba(38,40,62,.78)', c => c.rect(-11, -126, 22, 22)); },
   lantern(c, t, on) { if (!on) shape(c, 'rgba(38,40,52,.78)', c => c.roundRect(-12, -76, 24, 21, 4)); },
 };
+/* The wizard castle: towers on a cliff, a great hall and a bridge. Its windows light up, and a little magic drifts around it. */
+Object.assign(MORE_DECOR, { castle: { name: 'Wizard castle', cost: 1100, joy: 24, lvl: 9, light: 1, big: 1.5, tip: SWITCH } });
+LIT.castle = [[-14, -86, 46, '#ffd27a'], [-34, -34, 44, '#ffc66b'], [42, -44, 44, '#ffd27a']];
+// x, width, top of the wall, foot of the wall, height of the roof
+const TOWERS = [[-14, 19, -100, -24, 40], [-2, 8, -92, -56, 24], [36, 15, -78, -24, 32], [-46, 14, -72, -24, 30], [14, 12, -64, -22, 26], [60, 13, -52, -14, 26], [-68, 15, -44, -8, 26], [46, 8, -70, -46, 18]];
+const PANES = [...TOWERS.flatMap(([x, w, top, foot]) => Array.from({ length: Math.max(1, Math.floor((foot - top - 8) / 17)) }, (_, i) => [x + (w > 12 ? (i % 2 ? 2.6 : -2.6) : 0), top + 9 + i * 17, 2.7, 6])).filter(([x, y]) => x < -58 || x > -4 || y < -69), ...[0, 1, 2, 3, 4].map(i => [-49 + i * 9.4, -34, 4.6, 15]), ...[0, 1, 2].map(i => [27 + i * 10, -28, 3, 6])];
+const pane = ([x, y, w, h]) => c => { c.moveTo(x - w / 2, y + h); c.lineTo(x - w / 2, y + w * .4); c.quadraticCurveTo(x - w / 2, y - w * .1, x, y - w * .6); c.quadraticCurveTo(x + w / 2, y - w * .1, x + w / 2, y + w * .4); c.lineTo(x + w / 2, y + h); c.closePath(); };
+PAINT.castle = (c, R) => {
+  const st = '#b3a188', slate = '#4c5a78', line = 'rgba(50,38,48,.6)', bricks = (x, y, w, h) => { for (let i = 0; i < w * h / 26; i++) shape(c, R() < .5 ? 'rgba(60,45,45,.2)' : 'rgba(255,245,225,.24)', c => c.rect(x + R() * (w - 3), y + R() * (h - 1.6), 2 + R() * 2, 1.3)); };
+  const crenels = (x0, x1, y) => { for (let x = x0; x < x1 - 1; x += 4.4) shape(c, light(st, .14), c => c.rect(x, y - 3, 2.6, 3.4)); };
+  const cone = (x, w, y, h) => { const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, dark(slate, .15)); g.addColorStop(.32, light(slate, .42)); g.addColorStop(.6, slate); g.addColorStop(1, dark(slate, .5)); const p = c => { c.moveTo(x - w * .72, y); c.quadraticCurveTo(x - w * .2, y - h * .42, x, y - h); c.quadraticCurveTo(x + w * .2, y - h * .42, x + w * .72, y); c.quadraticCurveTo(x, y + 3, x - w * .72, y); }; shape(c, g, p); for (let k = 1; k < 5; k++) stroke(c, 'rgba(20,22,45,.28)', .7, c => { const s = w * .72 * Math.pow(1 - k / 5, 1.35); c.moveTo(x - s, y - h * k / 5.4); c.quadraticCurveTo(x, y - h * k / 5.4 + 2, x + s, y - h * k / 5.4); }); stroke(c, line, .9, p); stroke(c, '#d9b45c', 1, c => { c.moveTo(x, y - h); c.lineTo(x, y - h - 5); }); };
+  const tower = ([x, w, top, foot, h]) => { tube(c, x, w, top, foot, st); bricks(x - w / 2, top, w, foot - top); stroke(c, line, .9, c => c.rect(x - w / 2, top, w, foot - top)); tube(c, x, w * 1.14, top - 2, top + 4, light(st, .12), w * 1.3); cone(x, w, top - 1, h); };
+  for (const i of [0, 1, 2, 3, 7]) tower(TOWERS[i]);
+  // Castle wall between the towers
+  shape(c, ramp(c, st, -36, -10), c => c.rect(20, -36, 42, 28)); bricks(20, -36, 42, 28); crenels(20, 62, -36); stroke(c, line, .8, c => c.rect(20, -36, 42, 28));
+  // Great hall: tall windows, buttresses and a steep roof
+  shape(c, ramp(c, st, -42, -8), c => c.rect(-55, -42, 48, 34)); bricks(-55, -42, 48, 34); const roof = poly(-58, -41, -51, -61, -11, -61, -4, -41); shape(c, ramp(c, slate, -62, -40), roof); for (let k = 1; k < 5; k++) stroke(c, 'rgba(20,22,45,.28)', .7, c => { c.moveTo(-57 + k * 1.5, -41 - k * 4); c.lineTo(-5 - k * 1.5, -41 - k * 4); }); stroke(c, line, .9, roof); for (let i = 0; i < 6; i++) { const x = -53.7 + i * 9.4; shape(c, light(st, .2), poly(x - 1.3, -8, x - 1.1, -40, x + 1.1, -40, x + 1.3, -8)); shape(c, light(slate, .25), poly(x - 1.4, -61, x, -67, x + 1.4, -61)); }
+  tower(TOWERS[4]); tower(TOWERS[5]);
+  // Bridge to the far rocks
+  const span = c => { c.moveTo(64, -21); c.lineTo(100, -19); c.lineTo(100, 7); for (let i = 0; i < 3; i++) { const x = 98 - i * 11.4; c.lineTo(x, 7); c.lineTo(x, -7); c.bezierCurveTo(x - 1, -15, x - 8, -15, x - 9, -7); c.lineTo(x - 9, 7); } c.lineTo(64, 7); c.closePath(); }; shape(c, ramp(c, st, -21, 8), span); stroke(c, line, .8, span); crenels(66, 99, -19.6);
+  // Cliff
+  rockTexture(c, -4, 9, 176, 30, '#77747c', R, c => { for (const [x, y] of [[-92, 9], [-86, -4], [-77, -9], [-60, -8], [-50, -11], [-28, -8], [-8, -12], [12, -9], [30, -12], [52, -10], [68, -9], [73, 0], [80, 9]]) c.lineTo(x, y); c.closePath(); }, 1.2); tower(TOWERS[6]); boulder(c, -74, 10, 40, 19, '#7f7b80', R); boulder(c, 99, 10, 26, 15, '#7f7b80', R); boulder(c, 2, 11, 44, 13, '#85818a', R);
+  shape(c, '#54392c', pane([20.5, -19, 7, 10])); stroke(c, light(st, .25), 1.2, pane([20.5, -19, 7, 10])); for (const p of PANES) { shape(c, '#39405c', pane(p)); stroke(c, 'rgba(255,240,215,.45)', .6, pane(p)); }
+  for (let i = 0; i < 60; i++) shape(c, pick3(R, '#6f9a48', '#8db255', '#4f7f45'), oval(-84 + R() * 154, -7 + R() * 9, 1.2 + R() * 2.6, 1 + R() * 1.3));
+};
+GLOW.castle = (c, t, on) => {
+  if (!on) return; PANES.forEach((p, i) => { const v = .85 + .15 * Math.sin(t * 2.6 + i * 1.7); shape(c, alpha('#ffb648', .25 * v), oval(p[0], p[1] + p[3] * .5, p[2] * 1.5, p[3] * .95)); shape(c, alpha('#ffdf8a', v), pane(p)); });
+  for (let i = 0; i < 9; i++) { const a = t * .22 + i * TAU / 9, v = .5 + .5 * Math.sin(t * 2 + i * 2.3); shape(c, alpha(['#fff3b0', '#bfe4ff', '#e4c8ff'][i % 3], v), star(-6 + Math.cos(a) * 70, -88 + Math.sin(a) * 26 + Math.sin(t + i) * 5, 1.6 + v * 2.4, .3)); }
+};
 let flicked = false;
 function flick(d) { d.off = !d.off; beep(d.off ? [330, 247] : [494, 740], 'sine'); if (!d.off) burst('star', d.x * W, floorY() + d.y * H - 90 * unit(), 5); if (!flicked) { flicked = true; say(`${DECOR[d.kind].name} ${d.off ? 'off' : 'on'}. Press and hold it if you want to sell it.`); } save(); }

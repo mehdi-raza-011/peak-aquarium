@@ -1,5 +1,5 @@
 'use strict';
-/* Every picture in Mid Aquarium is drawn here, in code. */
+/* Every picture in Peak Aquarium is drawn here, in code. */
 
 const TAU = Math.PI * 2;
 const mixed = new Map();
