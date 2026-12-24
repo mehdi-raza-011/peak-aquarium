@@ -90,7 +90,8 @@ function drawFish(c, kind, t, o = {}) {
   }, gill = (x, r) => stroke(c, dark(b, .4), 2.2, c => c.arc(x, 2, r, 2.2, 4)), dots = (q, ...p) => { for (let i = 0; i < p.length; i += 3) shape(c, q, oval(p[i], p[i + 1], p[i + 2], p[i + 2])); };
   iris = dark(mix(f, '#c98a2e', .45), .2);
   if (SPECIES[kind].form) return drawForm(c, SPECIES[kind], b, f, t, o, { fin, gill, dots, ph }, kind);
-  if (kind === 'blandfin') {
+  if (CREATURE[kind]) CREATURE[kind](c, b, f, t, o, { fin, gill, ph }, SPECIES[kind].c3);
+  else if (kind === 'blandfin') {
     fin(c => { c.moveTo(-28, 0); c.bezierCurveTo(-46, -36 + w, -76, -30 + w, -58, w); c.bezierCurveTo(-76, 30 + w, -46, 36 + w, -28, 0); });
     fin(c => { c.moveTo(-20, -25); c.bezierCurveTo(-18, -54, 6, -50, 14, -28); });
     body(c, b, look, -33, 33, oval(0, 0, 41, 32), true); gill(12, 21); dots(dark(b, .3), 6, -23, 1.8, 0, -20, 1.5, 11, -26, 1.4);
@@ -158,23 +159,43 @@ function drawFish(c, kind, t, o = {}) {
 }
 
 /* ---------- Pip and coins ---------- */
-// Pip the clam collects coins; it opens as it fills.
-const shells = {};
-function drawClam(c, full, t) {
-  const up = Math.max(pipGulp > 0 ? .85 : 0, full > .15 ? .3 + full * .45 + Math.sin(t * 2) * .03 : .08), A = '#7f8fc4', ink = '#38366b';
-  // One ridged half-shell, hinge at 0,0; m is 1 for the lid and -1 for the base
-  const half = (m, tall) => { if (!shells[m]) { const s = shells[m] = sheet(330, 270), q = s.getContext('2d'); q.scale(3, 3); q.translate(6, 60); paintHalf(q, m, tall); } c.drawImage(shells[m], -6, -60, 110, 90); }, paintHalf = (c, m, tall) => {
-    const p = c => { c.moveTo(0, 0); c.bezierCurveTo(4, -tall * m * 1.05, 82, -tall * m * 1.2, 96, -4 * m); for (let k = 6; k > 0; k--) c.quadraticCurveTo(k * 15 + 1, 6 * m, k * 15 - 7, -2 * m); c.closePath(); };
-    const g = c.createLinearGradient(0, -tall, 30, tall * .5); g.addColorStop(0, light(A, .5)); g.addColorStop(.5, A); g.addColorStop(1, dark(A, .5)); shape(c, g, p); c.save(); c.beginPath(); p(c); c.clip();
-    for (let k = 0; k < 8; k++) { const x = 6 + k * 12.5; stroke(c, alpha(ink, .4), 1.8, c => { c.moveTo(44, -tall * m); c.quadraticCurveTo((x + 44) / 2 + (x - 48) * .3, -tall * m * .6, x, 2 * m); }); stroke(c, 'rgba(255,255,255,.35)', 2.4, c => { c.moveTo(46, -tall * m); c.quadraticCurveTo((x + 48) / 2 + (x - 48) * .3, -tall * m * .6, x + 5, 2 * m); }); }
-    for (let k = 1; k < 4; k++) stroke(c, alpha(ink, .2), 2, c => c.ellipse(48, -tall * m, 16 * k + 4, tall * .26 * k, 0, 0, TAU)); c.restore(); stroke(c, ink, 1.6, p);
-  };
-  shape(c, 'rgba(30,20,50,.25)', oval(2, 5, 54, 8));
-  c.save(); c.translate(-46, -20); c.rotate(-up); if (up > .15) shape(c, ramp(c, '#f3c6d2', -8, 12), c => { c.moveTo(4, 0); c.quadraticCurveTo(48, 20, 94, -4); c.quadraticCurveTo(48, -8, 4, 0); }); half(1, 46); c.restore();
-  if (up > .15) { shape(c, ramp(c, '#e58fa8', -30, -8), oval(2, -19, 43, 11)); shape(c, 'rgba(255,255,255,.35)', oval(-6, -24, 24, 3)); }
-  if (full > .15) for (let i = 0; i < Math.ceil(full * 9); i++) coin(c, -30 + i * 7.6, -25 - (i % 3) * 7, 8);
-  c.save(); c.translate(-46, -18); half(-1, 23); c.restore();
-  for (const x of [-13, 15]) { shape(c, '#1d1430', oval(x, -4, 4.4, 5.2)); shape(c, '#fff', oval(x + 1.4, -6, 1.7, 1.8)); } stroke(c, '#1d1430', 1.8, c => { c.moveTo(-4, 0); c.quadraticCurveTo(1, 4, 6, 0); });
+// Pip the clam stays shut, and opens for a moment when you take his coins.
+const shells = {}, SHELL = '#8f8fd6', SHELL_INK = '#3f3470';
+function paintLid(c) {
+  const n = 7, a0 = -Math.PI * .96, da = Math.PI * .92 / n, R = 60, at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r], rim = r => c => { c.moveTo(...at(a0, r * .8)); for (let i = 0; i < n; i++) { const a = a0 + da * i, k = 1 - Math.abs(i - 3) * .035; c.quadraticCurveTo(...at(a + da / 2, r * 1.2 * k), ...at(a + da, r * (i === n - 1 ? .8 : .95))); } c.quadraticCurveTo(30, 4, 0, 6); c.quadraticCurveTo(-30, 4, ...at(a0, r * .8)); c.closePath(); };
+  inked(c, ramp(c, SHELL, -70, 6), rim(R), SHELL_INK, 2);
+  const g = c.createRadialGradient(0, 0, 8, 0, 0, 62); g.addColorStop(0, dark(SHELL, .3)); g.addColorStop(.55, light(SHELL, .38)); g.addColorStop(1, light(SHELL, .62));
+  for (let i = 0; i < n; i++) { const a = a0 + da * i, m = a + da / 2, k = 1 - Math.abs(i - 3) * .035; shape(c, g, c => { c.moveTo(...at(m, 12)); c.lineTo(...at(a + da * .14, R * .82 * k)); c.quadraticCurveTo(...at(m, R * 1.06 * k), ...at(a + da * .86, R * .82 * k)); c.closePath(); }); stroke(c, 'rgba(255,255,255,.4)', 1.4, c => { c.moveTo(...at(a + da * .3, R * .45)); c.lineTo(...at(a + da * .24, R * .78 * k)); }); }
+}
+function paintBowl(c) {
+  const p = c => { c.moveTo(-51, -20); for (let i = 0; i < 7; i++) c.quadraticCurveTo(-51 + (i + .5) * 102 / 7, -11 + Math.sin((i + .5) / 7 * Math.PI) * 7, -51 + (i + 1) * 102 / 7, -20 + Math.sin((i + 1) / 7 * Math.PI) * 7); c.bezierCurveTo(50, -2, 24, 7, 0, 7); c.bezierCurveTo(-24, 7, -50, -2, -51, -20); c.closePath(); };
+  inked(c, ramp(c, SHELL, -22, 8), p, SHELL_INK, 2); c.save(); c.beginPath(); p(c); c.clip();
+  for (let i = 1; i < 7; i++) { const x = -51 + i * 102 / 7; stroke(c, alpha(SHELL_INK, .45), 1.6, c => { c.moveTo(x, -18 + Math.sin(i / 7 * Math.PI) * 7); c.quadraticCurveTo(x * .8, 0, x * .4, 8); }); stroke(c, 'rgba(255,255,255,.35)', 1.6, c => { c.moveTo(x + 2.5, -16 + Math.sin(i / 7 * Math.PI) * 7); c.quadraticCurveTo(x * .8 + 2, 0, x * .4 + 1.5, 8); }); } c.restore();
+}
+// The outside of the lid, seen from the front while he is shut
+function paintCap(c) {
+  const X = i => -51 + i * 102 / 7, Y = i => -20 + Math.sin(i / 7 * Math.PI) * 7, p = c => { c.moveTo(-51, -20); for (let i = 0; i < 7; i++) c.quadraticCurveTo(X(i + .5), Y(i + .5) + 9, X(i + 1), Y(i + 1)); c.bezierCurveTo(52, -38, 30, -53, 0, -53); c.bezierCurveTo(-30, -53, -52, -38, -51, -20); c.closePath(); };
+  inked(c, ramp(c, SHELL, -54, -8), p, SHELL_INK, 2); c.save(); c.beginPath(); p(c); c.clip();
+  for (const y of [-22, -31, -40]) stroke(c, alpha(SHELL_INK, .16), 2.4, c => { c.moveTo(-56, y - 2); c.quadraticCurveTo(0, y + 14, 56, y - 2); });
+  for (let i = 1; i < 7; i++) for (const [d, q] of [[0, alpha(SHELL_INK, .45)], [2.5, 'rgba(255,255,255,.4)']]) stroke(c, q, 1.6, c => { c.moveTo(X(i) + d, Y(i)); c.quadraticCurveTo(X(i) * .95 + d, -38, X(i) * .3 + d * .5, -54); });
+  shape(c, 'rgba(255,255,255,.28)', oval(-20, -45, 13, 3.4, -.25)); c.restore();
+}
+// open runs from 0, shut, to 1, wide open
+function drawClam(c, full, t, open = 0, coins = 0) {
+  const part = (k, fn) => { if (!shells[k]) { const s = shells[k] = sheet(390, 270), q = s.getContext('2d'); q.scale(3, 3); q.translate(65, 76); fn(q); } c.drawImage(shells[k], -65, -76, 130, 90); };
+  shape(c, 'rgba(30,20,50,.25)', oval(0, 6, 50, 7));
+  if (open > .02) {
+    c.save(); c.translate(0, -17); c.scale(1, .4 + .6 * Math.max(0, (open - .35) / .65)); part('lid', paintLid); c.restore();
+    for (let i = 0; i < coins; i++) { const s = i % 2 ? 1 : -1, k = Math.ceil(i / 2); coin(c, s * k * 8.4, -34 - (4 - k) * 2.4 * open - (i % 3), 7); }
+    // The soft pink inside, with his pearl
+    inked(c, ramp(c, '#f27fae', -38, -6), c => { c.moveTo(-43, -16); c.bezierCurveTo(-47, -31, -30, -38, -15, -34); c.quadraticCurveTo(-6, -32, 0, -27); c.quadraticCurveTo(6, -32, 15, -34); c.bezierCurveTo(30, -38, 47, -31, 43, -16); c.quadraticCurveTo(0, 2, -43, -16); c.closePath(); }, '#a83e6c', 1.6); shape(c, 'rgba(255,255,255,.45)', oval(-28, -30, 8, 2.6, -.2));
+    const g = c.createRadialGradient(-3, -39, 1, 0, -35, 10); g.addColorStop(0, '#ffffff'); g.addColorStop(.6, '#f6ecea'); g.addColorStop(1, '#cdbfd6'); inked(c, g, oval(0, -35, 8.6, 8.6), '#8d7fa8', 1.2);
+  }
+  part('bowl', paintBowl);
+  if (open < .35) { const k = 1 - open / .35; c.save(); c.translate(0, -53); c.scale(1, Math.max(.05, k)); c.translate(0, 53); part('cap', paintCap); c.restore(); }
+  const was = shut, tint = iris; shut = t % 4.3 < .13; iris = '#6a48cc'; eye(c, -13, -5, 7.4, t, false); eye(c, 13, -5, 7.4, t, false); shut = was; iris = tint;
+  // A coin bobs above him when he is full
+  if (full >= 1 && open < .02) coin(c, 0, -68 + Math.sin(t * 3) * 3, 8);
 }
 function coin(c, x, y, r) { inked(c, '#ffd23e', oval(x, y, r, r), '#c97a10', Math.max(1.4, r * .16)); shape(c, '#fff0a0', oval(x, y, r * .66, r * .66)); shape(c, '#eda420', star(x, y, r * .5)); }
 

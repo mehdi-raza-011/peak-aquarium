@@ -18,18 +18,20 @@ const DECOR = {
   fan: { name: 'Pink fan coral', cost: 110, joy: 5, lvl: 2 }, tubes: { name: 'Tube coral', cost: 140, joy: 6, lvl: 2 },
   anemone: { name: 'Plum anemone', cost: 200, joy: 8, lvl: 3 }, arch: { name: 'Stone arch', cost: 320, joy: 10, lvl: 4 },
   glow: { name: 'Glow caps', cost: 420, joy: 12, lvl: 5 }, bottle: { name: 'Ship in a bottle', cost: 520, joy: 13, lvl: 6 },
-  crystal: { name: 'Crystal cluster', cost: 700, joy: 16, lvl: 7 }, light: { name: 'Little lighthouse', cost: 1000, joy: 20, lvl: 9 },
+  crystal: { name: 'Crystal cluster', cost: 700, joy: 16, lvl: 7 }, light: { name: 'Little lighthouse', cost: 1000, joy: 20, lvl: 9, light: 1, tip: SWITCH },
 };
-Object.assign(SPECIES, MORE_FISH, HYBRIDS); Object.assign(DECOR, MORE_DECOR);
+Object.assign(SPECIES, MORE_FISH, SEA, HYBRIDS); Object.assign(DECOR, MORE_DECOR);
 // How big each kind is next to the others, from tiny Neonling to Nibbles the shark
 const BUILD = {
   neon: .62, noodle: .63, horse: .7, shrug: .74, silk: .75, ember: .75, loaf: .78, citrine: .78, blandfin: .8, box: .8, lamp: .82, kite: .82, lace: .82, disc: .85, veil: .85, coral: .85, opal: .88,
   plume: .9, velvet: .9, frost: .92, jelly: .95, prism: .95, storm: .95, tang: 1, drift: 1, moss: 1.1, tiger: 1.12, koi: 1.15, ray: 1.2, turtle: 1.3, crown: 1.3, shark: 1.5,
+  axo: .85, octo: 1.1, dolphin: 1.3, sword: 1.3, narwhal: 1.35, hammer: 1.4, orca: 1.55, whale: 1.75,
 };
 // How fast each kind swims. 1 is an ordinary fish; no two kinds are the same.
 const PACE = {
   horse: .4, turtle: .46, jelly: .5, box: .56, moss: .6, loaf: .64, coral: .68, veil: .72, opal: .76, lace: .8, lamp: .84, velvet: .87, silk: .9, disc: .93, kite: .96, blandfin: 1,
   plume: 1.04, citrine: 1.08, koi: 1.12, drift: 1.16, shrug: 1.2, tiger: 1.26, frost: 1.32, noodle: 1.38, ember: 1.44, prism: 1.5, ray: 1.56, crown: 1.64, tang: 1.72, neon: 1.82, storm: 1.92, shark: 2.05,
+  whale: .48, axo: .53, octo: .62, narwhal: 1.1, orca: 1.6, hammer: 1.76, dolphin: 1.88, sword: 2.2,
 };
 const paceWord = k => PACE[k] < .6 ? 'Very slow' : PACE[k] < .9 ? 'Slow' : PACE[k] < 1.2 ? 'Steady' : PACE[k] < 1.6 ? 'Fast' : 'Very fast';
 const OLD_DECOR = { fern: 'grass', mug: 'shell', cone: 'tubes', sofa: 'arch', trophy: 'crystal' };
@@ -144,10 +146,10 @@ const unit = () => clamp(Math.min(W * 1.25, H * 1.5) / 900, .55, 1.6), size = f 
 function draw() {
   const u = unit(), t = T(), c = cleanOf(t); budget = 5; drawScene(g, W, H, u, clock, t.theme);
   // A decoration is painted the first time it is seen, one per frame, so a full tank opens without a pause
-  let brush = 1; const things = t.decor.filter(d => sprites[d.kind] || brush-- > 0).map(d => ({ y: d.y, f: () => { g.save(); g.translate(d.x * W, floorY() + d.y * H); const big = u * 1.2 * (DECOR[d.kind].big || 1); g.scale(big, big); shape(g, 'rgba(58,31,92,.16)', oval(0, 3, 48, 8)); drawDecor(g, d.kind, clock, d.kind === 'wheel' ? wheelOf(d).a : 0); const q = THEMES[t.theme].sand, sg = g.createLinearGradient(0, -4, 0, 14); sg.addColorStop(0, q); sg.addColorStop(1, alpha(q, 0)); shape(g, sg, c => { c.moveTo(-78, 14); c.bezierCurveTo(-62, 0, -40, 5, -18, 1); c.bezierCurveTo(6, -3, 34, 6, 50, 1); c.quadraticCurveTo(68, 3, 78, 14); }); g.restore(); } }));
+  let brush = 1; const things = t.decor.filter(d => sprites[d.kind] || brush-- > 0).map(d => ({ y: d.y, f: () => { g.save(); g.translate(d.x * W, floorY() + d.y * H); const big = u * 1.2 * (DECOR[d.kind].big || 1); g.scale(big, big); shape(g, 'rgba(58,31,92,.16)', oval(0, 3, 48, 8)); drawDecor(g, d.kind, clock, d.kind === 'wheel' ? wheelOf(d).a : 0, d.off); const q = THEMES[t.theme].sand, sg = g.createLinearGradient(0, -4, 0, 14); sg.addColorStop(0, q); sg.addColorStop(1, alpha(q, 0)); shape(g, sg, c => { c.moveTo(-78, 14); c.bezierCurveTo(-62, 0, -40, 5, -18, 1); c.bezierCurveTo(6, -3, 34, 6, 50, 1); c.quadraticCurveTo(68, 3, 78, 14); }); g.restore(); } }));
   for (const e of t.eggs) things.push({ y: e.y, f: () => { g.save(); g.translate(e.x * W, floorY() + e.y * H); g.scale(u, u); drawEgg(g, e, clock + e.x * 9); g.restore(); } });
-  things.push({ y: .055, f: () => { g.save(); g.translate(W * PIP, floorY() + H * .055); g.scale(u * 1.05, u * 1.05); drawClam(g, S.box / boxMax(), clock); g.restore(); } });
-  things.sort((a, b) => a.y - b.y).forEach(x => x.f());
+  things.push({ y: .055, f: () => { g.save(); g.translate(W * PIP, floorY() + H * .055); g.scale(u * .735, u * .735); drawClam(g, S.box / boxMax(), clock, pipOpen(), pipCoins); g.restore(); } });
+  things.sort((a, b) => a.y - b.y).forEach(x => x.f()); if (THEMES[t.theme].glow) nightfall(g, t, u);
   for (const p of pellets) inked(g, p.q, oval(p.x * W, p.y * H, 6 * u, 5 * u), '#a8501c', 1.6);
   for (const f of t.fish) {
     const s = size(f), m = mood(f, t); g.save(); g.translate(f.x * W, f.y * H + Math.sin(clock * 2 + f.wob) * 5);
@@ -271,7 +273,7 @@ function show(name, arg) {
       btn('Rename', () => rename(f)), ...(S.tanks.length > 1 ? [btn('Move tank', () => moveFish(f))] : []), btn(`Sell for ${price(f)}`, () => sell(f))));
   } else if (name === 'piece') {
     const d = arg; title(DECOR[d.kind].name); text(`+${DECOR[d.kind].joy} happiness`); const back = Math.round(DECOR[d.kind].cost / 2);
-    panel.append(btn(back ? `Sell for ${back}` : 'Put away', () => { mine().decor = mine().decor.filter(x => x !== d); if (back) earn(back, d.x * W, floorY() - 40); save(); show(null); }));
+    panel.append(el('div', { className: 'acts' }, ...(DECOR[d.kind].light ? [btn(d.off ? 'Turn on' : 'Turn off', () => { flick(d); show('piece', d); }, 'go')] : []), btn(back ? `Sell for ${back}` : 'Put away', () => { mine().decor = mine().decor.filter(x => x !== d); if (back) earn(back, d.x * W, floorY() - 40); save(); show(null); })));
   } else if (name === 'tricks') {
     title(`${f.name}'s tricks`); text(f.growth < .4 ? 'Too little to train. Try again at 40% growth.' : f.tired > 0 ? `Resting for ${Math.ceil(f.tired)}s.` : 'Watch the arrows, then repeat them. A trained fish shows off a trick every 30 seconds.');
     for (const [k, label] of Object.entries(TRICKS)) { const lv = f.tricks[k] || 0; panel.append(el('div', { className: 'row' }, el('div', {}, el('b', { textContent: label }), el('small', { textContent: lv === 3 ? 'Mastered!' : `Skill ${lv} of 3` })), ...(lv ? [btn('Do it!', () => perform(f, k), 'go', { ariaLabel: `Do ${label}` })] : []), ...(lv < 3 ? [btn('Train', () => startPractice(f, k), '', { ariaLabel: `Train ${label}`, disabled: f.growth < .4 || f.tired > 0 })] : []))); }
@@ -293,7 +295,7 @@ function show(name, arg) {
   } else if (EXTRA[name]) EXTRA[name](title, text, f);
   else {
     title('How to play');
-    for (const t of ['Your sand starts empty, so build it your way! Open Decorate: the basics are free.', 'Feed: tap the water to sprinkle food. Snacks left on the sand can sometimes grow algae.', 'Pricier fish get hungry sooner, from every 1:30 down to every 0:45.', 'Scrub: rub algae off the glass.', 'Hand: pop coin bubbles, tap a fish to open it, and drag or tap decorations.', 'Pip the clam fills up with coins. Tap Pip to collect them.', 'Grown fish sell for more, and so do trained fish, high ranks and rare patterns.', 'Dress up your fish: every outfit makes its wearer drop more coins.', 'Pip collects any coin you leave for 3 seconds, and Scrubby slowly eats algae. You can still do both faster yourself.', 'Pair two different kinds for a chance at a hybrid. The recipes are in Hybrids.', 'Follow the chapters in Levels for bigger prizes.', 'Eggs hatch on the sand. Tap them now and then to keep them warm.', 'Open Games for mini-games, and Badges to see what you can earn.', 'Look in Today for a daily bonus, small jobs and shows.', 'Click anywhere outside a menu to close it. Click a tool again, right-click or press Esc to go back to the Hand.', 'Fish never die here. They only get sad until you feed them.']) text(t);
+    for (const t of ['Your sand starts empty, so build it your way! Open Decorate: the basics are free.', 'Feed: tap the water to sprinkle food. Snacks left on the sand can sometimes grow algae.', 'Pricier fish get hungry sooner, from every 1:30 down to every 0:45.', 'Scrub: rub algae off the glass.', 'Hand: pop coin bubbles, tap a fish to open it, and drag or tap decorations.', 'Lamps and other lights: tap to switch them on or off, or press and hold to sell. They look best in Midnight Glow.', 'Pip the clam fills up with coins. Tap Pip to open the shell and collect them. A coin bobs above when the shell is full.', 'Grown fish sell for more, and so do trained fish, high ranks and rare patterns.', 'Dress up your fish: every outfit makes its wearer drop more coins.', 'Pip collects any coin you leave for 3 seconds, and Scrubby slowly eats algae. You can still do both faster yourself.', 'Pair two different kinds for a chance at a hybrid. The recipes are in Hybrids.', 'Follow the chapters in Levels for bigger prizes.', 'Eggs hatch on the sand. Tap them now and then to keep them warm.', 'Open Games for mini-games, and Badges to see what you can earn.', 'Look in Today for a daily bonus, small jobs and shows.', 'Click anywhere outside a menu to close it. Click a tool again, right-click or press Esc to go back to the Hand.', 'Fish never die here. They only get sad until you feed them.']) text(t);
     let sure = false; panel.append(el('div', { className: 'acts' }, btn('Start over', e => { if (!sure) { sure = true; e.target.textContent = 'Really erase everything?'; return; } S = fresh(); clearTank(); daily(); save(); dockState(); show(null); })));
   }
 }
@@ -383,11 +385,11 @@ cv.addEventListener('pointerdown', e => {
   const egg = t.eggs.find(e => Math.abs(e.x - p.x) * W < 40 * u && Math.abs(p.y * H - floorY() - e.y * H + 32 * u) < 44 * u); if (egg) return tapEgg(egg);
   const f = t.fish.filter(f => dist(f) < 60 * size(f) + 14).sort((a, b) => dist(a) - dist(b))[0]; if (f) { burst('heart', f.x * W, f.y * H - 20, 4); return openFish(f); }
   const sc = cleanerOf(t); if (dist(sc) < 34 * u) { burst('heart', sc.x * W, sc.y * H - 14, 4); beep([392, 523], 'sine'); return say(sc.eat ? 'Scrubby is busy munching algae!' : 'Scrubby says hello!'); }
-  if (Math.abs(p.x - PIP) * W < 56 * u && Math.abs(p.y * H - floorY() - H * .055 + 28 * u) < 48 * u) { const n = Math.floor(S.box); if (n < 5) return say('Pip is still gathering coins. Check back soon!'); S.box -= n; earn(n, W * PIP, floorY()); did('box'); beep([523, 659, 784]); say(`Pip saved ${n} coins for you!`); return save(); }
+  if (Math.abs(p.x - PIP) * W < 44 * u && Math.abs(p.y * H - floorY() - H * .055 + 24 * u) < 38 * u) { const n = Math.floor(S.box); if (n < 5) return say('Pip is still gathering coins. Check back soon!'); pipPaid = PAY; pipCoins = Math.ceil(clamp(n / boxMax(), 0, 1) * 9); S.box -= n; earn(n, W * PIP, floorY()); did('box'); beep([523, 659, 784]); say(`Pip saved ${n} coins for you!`); return save(); }
   const d = [...t.decor].sort((a, b) => b.y - a.y).find(d => Math.abs(d.x - p.x) * W < (d.kind === 'wheel' ? 106 : 62 * (DECOR[d.kind].big || 1)) * u && p.y * H < floorY() + d.y * H + 14 && p.y * H > floorY() + d.y * H - (d.kind === 'wheel' ? 236 : 160 * (DECOR[d.kind].big || 1)) * u); if (d) drag = { d, ox: d.x - p.x, oy: d.y - p.y, from: p, since: performance.now() }; else show(null);
 });
 cv.addEventListener('pointermove', e => { pointer = at(e); if (arcade) { if (arcade.kind === 'dash') arcade.ty = clamp(pointer.y, .1, .87); return; } if (!drag) return; if (drag.scrub) return scrub(pointer); if (Math.hypot((pointer.x - drag.from.x) * W, (pointer.y - drag.from.y) * H) > 6) drag.moved = true; if (drag.moved) { drag.d.x = clamp(pointer.x + drag.ox, .05, .95); drag.d.y = clamp(pointer.y + drag.oy, -.04, .08); } });
-cv.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && d.d) { if (d.moved) save(); else if (d.d.kind === 'wheel' && performance.now() - d.since < 500) spinWheel(d.d); else show('piece', d.d); } });
+cv.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && d.d) { if (d.moved) save(); else if (d.d.kind === 'wheel' && performance.now() - d.since < 500) spinWheel(d.d); else if (DECOR[d.d.kind].light && performance.now() - d.since < 500) flick(d.d); else show('piece', d.d); } });
 cv.addEventListener('pointercancel', () => { drag = null; }); cv.addEventListener('pointerleave', () => { pointer = null; });
 cv.addEventListener('contextmenu', e => { e.preventDefault(); if (arcade) return; show(null); setTool('hand'); });
 $('#party').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });

@@ -10,9 +10,9 @@ Use the link above on a computer or phone. To play from a download, open `index.
 
 ## Things to do
 
-- Raise twenty kinds of fish and pair them to discover twelve hybrids.
+- Raise twenty-eight kinds of sea life, from tiny fish to a pocket dolphin, and pair them to discover twelve hybrids.
 - Work through ten chapters of goals.
-- Unlock four tanks with six kinds of scenery and thirty-two decorations.
+- Unlock four tanks with six kinds of scenery and thirty-seven decorations, including lights you can switch on and off.
 - Teach four tricks and put on a show.
 - Play two mini-games, Bubble Rush and Current Dash.
 - Dress fish in eight outfits that earn extra coins, and collect twelve badges.
@@ -24,6 +24,7 @@ Use the link above on a computer or phone. To play from a download, open `index.
 - `style.css`: interface styling
 - `art.js`: drawing tools and the first ten fish
 - `reef.js`: scenery, decorations, newer fish, hybrids, helpers and chapters
+- `deep.js`: sea animals and switchable lights
 - `extras.js`: outfits, eggs, badges and mini-games
 - `game.js`: game rules, prices, sound and music
 

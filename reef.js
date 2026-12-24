@@ -231,10 +231,6 @@ function paintScene(W, H, u, key) {
   const sun = c.createRadialGradient(W * .42, -H * .1, 0, W * .42, -H * .1, H * .95); sun.addColorStop(0, T.glow ? 'rgba(175,205,255,.5)' : 'rgba(255,255,240,.75)'); if (T.glow) sun.addColorStop(.45, 'rgba(110,150,230,.12)'); sun.addColorStop(1, T.glow ? 'rgba(110,150,230,0)' : 'rgba(255,255,240,0)'); c.fillStyle = sun; c.fillRect(0, 0, W, H); if (T.warm) sunDisc(c, W, H, u, R);
   const layer = (depth, blur, n, hi, base) => { const far = sheet(W * r / 2, H * r / 2), out = c; { const c = far.getContext('2d'); c.scale(r / 2, r / 2); coarse = true; const col = mix(T.sky[1], T.rock, depth); for (let i = 0; i < n; i++) { const x = W * ((i + .5) / n + (R() - .5) * .1), edge = Math.abs(x / W - .5) * 2, h = H * hi * (.45 + edge * .7 + R() * .25); if (T.columns && i % 2) { const w = W * .035 * (1 + depth); for (let j = 0; j < 2; j++) { const X = x + j * w * 2.1, hh = h * (1.25 - j * .5); const g = c.createLinearGradient(X, 0, X + w, 0); g.addColorStop(0, light(col, .3)); g.addColorStop(1, dark(col, .35)); shape(c, g, poly(X, H * base, X, H * base - hh, X + w * .4, H * base - hh * 1.05, X + w, H * base - hh * .95, X + w, H * base)); for (let k = 1; k < 5; k++) stroke(c, alpha(dark(col, .5), .35), w * .05, c => { c.moveTo(X + w * k / 5, H * base); c.lineTo(X + w * k / 5, H * base - hh * .95); }); if (!j) shape(c, light(col, .2), c => c.rect(X - w * .2, H * base - hh * 1.08, w * 1.4, w * .35)); } } else boulder(c, x, H * base, W * (T.spires ? .16 : .3) * (.75 + R() * .5), h * (T.spires ? 1.3 : 1), col, R, T.spires); } coarse = false; } out.save(); out.filter = `blur(${blur * u * r}px)`; out.drawImage(far, 0, 0, W, H); out.restore(); };
   if (!T.ice) layer(.16, 7, 5, .42, .9); const haze = c.createLinearGradient(0, H * .3, 0, H * .9); haze.addColorStop(0, alpha(T.sky[1], 0)); haze.addColorStop(1, alpha(T.sky[1], .55)); c.fillStyle = haze; c.fillRect(0, 0, W, H); if (!T.ice) layer(.4, 3.4, 6, .17, .9); paintHero(c, W, H, u, r, key, R, T);
-  // Framing rocks with coral growing on them
-  for (const s of [0, 1]) { const x = s ? W * .985 : W * .015; if (T.ice) { berg(c, x, W * .26, H * .4, R, H * .93, -1); berg(c, x + (s ? -1 : 1) * W * .085, W * .15, H * .2, R, H * .935, -1); } else { boulder(c, x, H * .92, W * .27, H * .3, T.rock, R); boulder(c, x + (s ? -1 : 1) * W * .085, H * .925, W * .17, H * .15, mix(T.rock, T.coral[2], .14), R); }
-    for (let i = 0; i < 3; i++) branch(c, x + (s ? -1 : 1) * W * (.015 + i * .036), H * (.7 + i * .055), -Math.PI / 2 + (s ? -.1 : .1), 17 * u, 8 * u, 3, R, dark(T.coral[i], .12), T.coral[i]);
-    for (let i = 0; i < 5; i++) { const X = x + (s ? -1 : 1) * W * R() * .13, Y = H * (.8 + R() * .09), q = 9 * u * (.7 + R()); shape(c, ramp(c, T.coral[i % 3], Y - q, Y + q * .4), oval(X, Y, q * 1.3, q)); for (let j = 0; j < 9; j++) shape(c, alpha(light(T.coral[i % 3], .5), .6), oval(X + (R() - .5) * q * 1.9, Y - R() * q * .8, q * .09, q * .09)); } }
   // Sand: slope, ripples, grains, pebbles and shells
   const edge = c => sandEdge(c, W, H), sand = c.createLinearGradient(0, H * .802, 0, H);
   sand.addColorStop(0, mix(light(T.sand, .22), T.sky[1], .2)); sand.addColorStop(.35, T.sand); sand.addColorStop(1, dark(T.sand, .26)); shape(c, sand, edge); c.save(); c.beginPath(); edge(c); c.clip();
@@ -257,26 +253,27 @@ function drawScene(g, W, H, u, t, key) {
   g.globalAlpha = .28; for (let i = 0; i < 11; i++) { const x = W + 60 - ((t * 11 + i * 23 + (i % 4) * 9) % (W + 260)), y = H * .27 + (i * 41 % 64) * u + Math.sin(t * .8 + i) * 5, q = dark(T.sky[1], .45); shape(g, q, oval(x, y, 8 * u, 3 * u)); shape(g, q, poly(x + 6 * u, y, x + 13 * u, y - 4 * u, x + 11 * u, y, x + 13 * u, y + 4 * u)); } g.globalAlpha = 1;
   // Soft water light sliding over the sand
   g.save(); g.beginPath(); sandEdge(g, W, H); g.clip(); g.globalCompositeOperation = 'soft-light'; rippleOver(g, W, H * .8, H, u, t, true, .85 * dim, 1.5, .5); g.restore();
-  // Living plants at both sides
-  for (let i = 0; i < 12; i++) {
-    const s = i % 2, x = s ? W * (.995 - i * .0105) : W * (.005 + i * .0105), h = H * (.2 + (i * .37 % 1) * .3), q = T.plant[i % 3], pt = k => [x + (Math.sin(t * .8 + i + k * 2.6) * 15 + (s ? -1 : 1) * 12) * u * k * k, H * .935 - h * k];
-    stroke(g, dark(q, .35), 3.6 * u, c => { for (let k = 0; k <= 1.01; k += .1) c.lineTo(...pt(k)); });
-    const leaf = [new Path2D(), new Path2D()], vein = new Path2D();
-    for (let j = 1; j < 11; j++) { const k = j / 11, [X, Y] = pt(k), d = j % 2 ? 1 : -1, l = 30 * u * (1.1 - k * .5), sw = Math.sin(t * 1.2 + j + i) * 4 * u, p = leaf[j % 3 ? 0 : 1]; p.moveTo(X, Y); p.quadraticCurveTo(X + d * l * .5, Y - l * .55 + sw, X + d * l, Y - l * .5 + sw); p.quadraticCurveTo(X + d * l * .55, Y + l * .02 + sw, X, Y); vein.moveTo(X, Y); vein.quadraticCurveTo(X + d * l * .5, Y - l * .25 + sw, X + d * l * .9, Y - l * .45 + sw); }
-    g.fillStyle = q; g.fill(leaf[0]); g.fillStyle = light(q, .2); g.fill(leaf[1]); g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = u; g.stroke(vein);
-  }
   if (T.glow) for (let i = 0; i < 26; i += 2) { const x = (W * (i * .754 % 1) + Math.sin(t * .3 + i) * 20 + t * 3) % W, y = H * ((i * .569 + t * .004 * (1 + i % 3)) % .86), r = 9 * u, b = g.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, alpha(['#6ff5ea', '#ff9be6', '#b9a8ff'][i % 3], .3 + .2 * Math.sin(t * 1.3 + i))); b.addColorStop(1, 'rgba(120,160,255,0)'); shape(g, b, oval(x, y, r, r)); }
   for (let i = 0; i < 26; i++) { const x = (W * (i * .754 % 1) + Math.sin(t * .3 + i) * 20 + t * 3) % W, y = H * ((i * .569 + t * .004 * (1 + i % 3)) % .86); shape(g, T.glow ? alpha(T.coral[i % 3], .35 + .3 * Math.sin(t * 2 + i)) : 'rgba(255,255,255,.3)', oval(x, y, (1 + i % 3 * .6) * u, (1 + i % 3 * .6) * u)); }
 }
 // Night falls on everything in the tank, then lamps, crystals and glowing fish light up the water around them.
 const NIGHT_LIT = { wheel: [[0, -88, 92, '#ffcf8a']], eiffel: [[0, -44, 50, '#ffc66b'], [0, -84, 40, '#ffc66b'], [0, -128, 26, '#fff0b0']] };
-let lamps = null, lava = null;
-function drawNight(g, t, u) {
+let lamps = null, lava = null, shade = null;
+function dusk(g, q) {
+  const w = lamps.width, h = lamps.height; if (!shade || shade.height !== h) shade = sheet(w, h); const c = shade.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.fillStyle = q; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'lighter'; c.drawImage(lamps, 0, 0); c.drawImage(lamps, 0, 0);
+  g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(shade, 0, 0, W, H); g.restore();
+}
+function gatherLamps(t, u) {
   // All the lamps are gathered in one small picture, so the big canvas is only blended twice
   const w = 360, h = Math.max(1, Math.round(w * H / W)); if (!lamps || lamps.height !== h) lamps = sheet(w, h); const c = lamps.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.setTransform(w / W, 0, 0, h / H, 0, 0); c.globalCompositeOperation = 'lighter';
-  const pool = (x, y, r, q, a) => { const b = c.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, alpha(q, a)); b.addColorStop(.35, alpha(q, a * .42)); b.addColorStop(1, alpha(q, 0)); shape(c, b, oval(x, y, r, r)); };
-  for (const d of t.decor) { const k = u * 1.2 * (DECOR[d.kind].big || 1); for (const [x, y, r, q] of [...(LIT[d.kind] || []), ...(NIGHT_LIT[d.kind] || [])]) pool(d.x * W + x * k, floorY() + d.y * H + y * k, r * k * 1.5, q, .4 + .05 * Math.sin(clock * 1.6 + x)); }
+  const pool = lampPool(c);
+  for (const d of t.decor) { if (d.off) continue; const k = u * 1.2 * (DECOR[d.kind].big || 1); for (const [x, y, r, q] of [...(LIT[d.kind] || []), ...(NIGHT_LIT[d.kind] || [])]) pool(d.x * W + x * k, floorY() + d.y * H + y * k, r * k * 1.5, q, .4 + .05 * Math.sin(clock * 1.6 + x)); }
   for (const f of t.fish) { const q = f.kind === 'lamp' ? '#ffe98a' : SPECIES[f.kind].form && SPECIES[f.kind].form.glow; if (q) pool(f.x * W + (f.kind === 'lamp' ? 34 * size(f) * f.dir : 0), f.y * H - (f.kind === 'lamp' ? 36 * size(f) : 0), 110 * size(f), q, .42); }
+}
+const lampPool = c => (x, y, r, q, a) => { const b = c.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, alpha(q, a)); b.addColorStop(.35, alpha(q, a * .42)); b.addColorStop(1, alpha(q, 0)); shape(c, b, oval(x, y, r, r)); };
+const nightfall = (g, t, u) => { gatherLamps(t, u); dusk(g, '#a9b4e0'); };
+function drawNight(g, t, u) {
+  dusk(g, '#d6dcf8'); const c = lamps.getContext('2d'), w = lamps.width, h = lamps.height, pool = lampPool(c);
   { const k = Math.min(W / 1000, H / 640); pool(W / 2 - 5 * k, H * .875 - 300 * k, 170 * k, '#ff7a3c', .3 + .06 * Math.sin(clock * .9)); 
     // The lava is far away, so whatever is in front of it is cut out of its glow
     if (!lava || lava.height !== h) lava = sheet(w, h); const v = lava.getContext('2d'); v.setTransform(1, 0, 0, 1, 0, 0); v.globalCompositeOperation = 'source-over'; v.clearRect(0, 0, w, h); v.setTransform(w / W, 0, 0, h / H, 0, 0);
@@ -284,7 +281,7 @@ function drawNight(g, t, u) {
     for (const d of t.decor) { const z = u * 1.2 * (DECOR[d.kind].big || 1); v.save(); v.translate(d.x * W, floorY() + d.y * H); v.scale(z, z); for (const n of d.kind === 'wheel' ? ['wheel', 'rim'] : [d.kind]) if (sprites[n]) v.drawImage(spriteOf(n), -150, -185, 300, 230); v.restore(); }
     for (const f of t.fish) { const z = size(f), m = mood(f, t); v.save(); v.translate(f.x * W, f.y * H + Math.sin(clock * 2 + f.wob) * 5); v.rotate((f.tilt || 0) * Math.sign(f.dir || 1)); v.scale(z * f.dir, z); drawSwimmer(v, f, clock * (f.fast ? 1.8 : 1) * (.55 + .45 * PACE[f.kind]) + f.wob, m < .45, m > .75 || f.fast || !!f.act, z); v.restore(); }
     const e = cleanerOf(t); shape(v, '#000', oval(e.x * W, e.y * H, 32 * u, 11 * u)); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lava, 0, 0); c.restore(); }
-  g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#7f8ed2'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'screen'; g.drawImage(lamps, 0, 0, W, H); g.restore();
+  g.save(); g.globalAlpha = .8; g.globalCompositeOperation = 'screen'; g.drawImage(lamps, 0, 0, W, H); g.restore();
 }
 // The front of the tank: soft corners and two faint reflections.
 let glass = null;
@@ -382,18 +379,18 @@ function turnWheels(dt, t) {
   }
 }
 function spinWheel(d) { const w = wheelOf(d), first = w.v < 2; w.v = calm ? 4 : 16; beep([392, 494, 587, 784], 'sine'); burst('star', d.x * W, floorY() + d.y * H + HUB * 1.56 * unit(), 8); if (first) say('Wheee! Press and hold the wheel if you want to sell it.'); }
-function drawDecor(c, k, t, turn = t * TAU / 40) {
+function drawDecor(c, k, t, turn = t * TAU / 40, off = false) {
   if (k === 'wheel') return drawWheel(c, turn, t);
-  const lit = (a, m) => { for (const [x, y, r, q] of LIT[k] || []) { const g = c.createRadialGradient(x, y, 2, x, y, r * m), v = a * (.8 + .2 * Math.sin(t * 1.8 + x)); g.addColorStop(0, alpha(q, v)); g.addColorStop(1, alpha(q, 0)); shape(c, g, oval(x, y, r * m, r * m)); } };
-  lit(.6, 1.25); c.save(); if (SWAY[k]) c.transform(1, 0, Math.sin(t * 1.1) * SWAY[k], 1, 0, 0); c.drawImage(spriteOf(k), -150, -185, 300, 230); c.restore(); lit(.22, .8);
+  const lit = (a, m) => { if (!off) for (const [x, y, r, q] of LIT[k] || []) { const g = c.createRadialGradient(x, y, 2, x, y, r * m), v = a * (.8 + .2 * Math.sin(t * 1.8 + x)); g.addColorStop(0, alpha(q, v)); g.addColorStop(1, alpha(q, 0)); shape(c, g, oval(x, y, r * m, r * m)); } };
+  lit(.6, 1.25); c.save(); if (SWAY[k]) c.transform(1, 0, Math.sin(t * 1.1) * SWAY[k], 1, 0, 0); c.drawImage(spriteOf(k), -150, -185, 300, 230); c.restore(); if (GLOW[k]) GLOW[k](c, t, !off); lit(.22, .8);
 }
 
 /* ---------- helpers: Pip collects coins, Scrubby eats algae ---------- */
-let pipGulp = 0; const cleaners = new WeakMap();
+let pipPaid = 0, pipCoins = 0; const PAY = 2.4, pipOpen = () => { const v = clamp(Math.min((PAY - pipPaid) / .3, pipPaid / .4), 0, 1); return pipPaid > 0 ? v * v * (3 - 2 * v) : 0; }; const cleaners = new WeakMap();
 const cleanerOf = t => { if (!cleaners.has(t)) cleaners.set(t, { x: .5, y: .8, tx: .5, ty: .8, dir: 1, rest: 4, eat: false }); return cleaners.get(t); };
 function pipCollect(dt) {
-  pipGulp = Math.max(0, pipGulp - dt);
-  for (const b of bubbles) { if (!b.coins || (b.age || 0) < 3) continue; b.pull = (b.pull || .12) + dt * .9; const dx = PIP - b.x, dy = .91 - b.y, d = Math.hypot(dx, dy), v = b.pull * dt; if (d < .18) pipGulp = Math.max(pipGulp, .35); if (d <= v + .012) { b.gone = true; S.coins += b.coins; did('pop'); if (!arcade) { parts.push({ type: 'text', text: `+${b.coins}`, x: PIP * W, y: H * .84, vx: 0, vy: -46, t: 0, life: 1, r: 22 }); beep([523, 659], 'sine'); } } else { b.x += dx / d * v; b.y += dy / d * v; } }
+  pipPaid = Math.max(0, pipPaid - dt);
+  for (const b of bubbles) { if (!b.coins || (b.age || 0) < 3) continue; b.pull = (b.pull || .12) + dt * .9; const dx = PIP - b.x, dy = .91 - b.y, d = Math.hypot(dx, dy), v = b.pull * dt; if (d <= v + .012) { b.gone = true; S.coins += b.coins; did('pop'); if (!arcade) { parts.push({ type: 'text', text: `+${b.coins}`, x: PIP * W, y: H * .84, vx: 0, vy: -46, t: 0, life: 1, r: 22 }); beep([523, 659], 'sine'); } } else { b.x += dx / d * v; b.y += dy / d * v; } }
   bubbles = bubbles.filter(b => !b.gone);
 }
 function cleanTank(dt) {
