@@ -1,10 +1,12 @@
 # Mid Aquarium
 
+## [Play the game](https://mehdi-raza-011.github.io/mid-aquarium/)
+
 A cheerful fish tank game for the browser. Raise fish, discover hybrids, teach tricks and decorate your tanks.
 
-## Play
+## How to play
 
-Open `index.html` in a browser. There is nothing to install or build. Your tanks save in that browser, and the game works offline.
+Use the link above on a computer or phone. To play from a download, open `index.html` in a browser. There is nothing to install or build. Your tanks save in that browser, and the game works offline.
 
 ## Things to do
 
