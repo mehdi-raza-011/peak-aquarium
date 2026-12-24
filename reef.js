@@ -119,6 +119,35 @@ function branch(c, x, y, a, l, w, n, R, A, B, spread = .5) {
   const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; stroke(c, dark(A, .35), w + 1.6, c => { c.moveTo(x, y); c.lineTo(X, Y); }); stroke(c, mix(A, B, Math.min(1, 1 / (n + 1))), w, c => { c.moveTo(x, y); c.lineTo(X, Y); }); stroke(c, 'rgba(255,255,255,.28)', w * .25, c => { c.moveTo(x - w * .22, y); c.lineTo(X - w * .22, Y); });
   if (n > 0) for (let i = 0, k = R() < .55 ? 2 : 3; i < k; i++) branch(c, X, Y, a + (i - (k - 1) / 2) * spread * 1.5 + (R() - .5) * .3, l * (.68 + R() * .2), w * .68, n - 1, R, A, B, spread); else shape(c, light(B, .45), oval(X, Y, w * .62, w * .62));
 }
+const sandEdge = (c, W, H) => { c.moveTo(0, H); c.lineTo(0, H * .847); c.bezierCurveTo(W * .2, H * .807, W * .36, H * .822, W * .52, H * .84); c.bezierCurveTo(W * .7, H * .862, W * .85, H * .842, W, H * .827); c.lineTo(W, H); };
+/* Light is computed as small soft pictures and stretched, so no beam or ripple ever has a hard edge. */
+const beams = [], ripple = {};
+function beamSheet(n) {
+  if (beams[n]) return beams[n]; const w = 220, h = 130, s = sheet(w, h), c = s.getContext('2d'), im = c.createImageData(w, h), k = n ? [17, 31, 53, 4.1] : [13, 27, 47, 1.3];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = Math.atan2(x / w - .4, y / h + .55), v = .5 + .24 * Math.sin(a * k[0] + k[3]) + .16 * Math.sin(a * k[1] + k[3] * 2.7) + .1 * Math.sin(a * k[2] + k[3] * 5.1), d = 1 - y / h, i = (y * w + x) * 4;
+    im.data[i] = 255; im.data[i + 1] = 253; im.data[i + 2] = 236; im.data[i + 3] = 255 * Math.pow(Math.max(0, v), 2.4) * Math.pow(d, 1.25) * Math.exp(-Math.pow((x / w - .43) / .5, 2));
+  }
+  c.putImageData(im, 0, 0); return beams[n] = s;
+}
+// Ripple light: bright where two neighbouring cells meet, and it tiles without a seam
+function rippleSheet() {
+  if (ripple.s) return ripple.s; const n = 160, s = sheet(n, n), c = s.getContext('2d'), im = c.createImageData(n, n), R = seeded(321), pts = Array.from({ length: 22 }, () => [R(), R()]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const X = x / n + .018 * Math.sin(y / n * TAU * 2), Y = y / n + .018 * Math.sin(x / n * TAU * 3); let a = 9, b = 9;
+    for (const p of pts) { let dx = Math.abs(X - p[0]) % 1, dy = Math.abs(Y - p[1]) % 1; dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy); const d = Math.hypot(dx, dy); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    const i = (y * n + x) * 4; im.data[i] = 255; im.data[i + 1] = 252; im.data[i + 2] = 232; im.data[i + 3] = 255 * Math.min(1, Math.exp(-(b - a) * 26) * .8 + Math.exp(-(b - a) * 8) * .22);
+  }
+  c.putImageData(im, 0, 0); return ripple.s = s;
+}
+// Two copies sliding past each other look like real moving water. They meet in a small picture that is faded, then laid over the scene once.
+function rippleOver(g, W, top, bottom, u, t, up, strength, sx, sy) {
+  const id = up ? 'up' : 'down', w = 400, h = up ? 80 : 40; if (!ripple[id]) ripple[id] = sheet(w, h); const s = ripple[id], c = s.getContext('2d'), kx = w / W, ky = h / (bottom - top), p = c.createPattern(rippleSheet(), 'repeat');
+  c.globalCompositeOperation = 'copy'; c.fillStyle = 'rgba(0,0,0,0)'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; c.fillStyle = p;
+  for (const [vx, vy, z] of [[5, 2, 1], [-4, 1.4, 1.37]]) { p.setTransform(new DOMMatrix([sx * z * u * kx, 0, 0, sy * z * u * ky, (t * vx * u + z * 90) * kx, Math.sin(t * .13 + z) * 9 * vy * u * ky])); c.globalAlpha = .86 + .14 * Math.sin(t * .31 * z); c.fillRect(0, 0, w, h); }
+  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; const f = c.createLinearGradient(0, 0, 0, h); if (up) { f.addColorStop(.08, 'rgba(0,0,0,0)'); f.addColorStop(.5, '#000'); } else { f.addColorStop(0, '#000'); f.addColorStop(.4, 'rgba(0,0,0,.42)'); f.addColorStop(1, 'rgba(0,0,0,0)'); } c.fillStyle = f; c.fillRect(0, 0, w, h);
+  g.globalAlpha = strength; g.drawImage(s, 0, top, W, bottom - top); g.globalAlpha = 1;
+}
 const sceneCache = new Map();
 function paintScene(W, H, u, key) {
   const T = THEMES[key], r = W > 400 ? Math.min(window.devicePixelRatio || 1, 2) : 1, cv = sheet(W * r, H * r), c = cv.getContext('2d'), R = seeded(key.length * 977 + 13); c.scale(r, r);
@@ -131,21 +160,22 @@ function paintScene(W, H, u, key) {
     for (let i = 0; i < 3; i++) branch(c, x + (s ? -1 : 1) * W * (.015 + i * .036), H * (.7 + i * .055), -Math.PI / 2 + (s ? -.1 : .1), 17 * u, 8 * u, 3, R, dark(T.coral[i], .12), T.coral[i]);
     for (let i = 0; i < 5; i++) { const X = x + (s ? -1 : 1) * W * R() * .13, Y = H * (.8 + R() * .09), q = 9 * u * (.7 + R()); shape(c, ramp(c, T.coral[i % 3], Y - q, Y + q * .4), oval(X, Y, q * 1.3, q)); for (let j = 0; j < 9; j++) shape(c, alpha(light(T.coral[i % 3], .5), .6), oval(X + (R() - .5) * q * 1.9, Y - R() * q * .8, q * .09, q * .09)); } }
   // Sand: slope, ripples, grains, pebbles and shells
-  const edge = c => { c.moveTo(0, H); c.lineTo(0, H * .875); c.bezierCurveTo(W * .2, H * .835, W * .36, H * .85, W * .52, H * .868); c.bezierCurveTo(W * .7, H * .89, W * .85, H * .87, W, H * .855); c.lineTo(W, H); }, sand = c.createLinearGradient(0, H * .83, 0, H);
+  const edge = c => sandEdge(c, W, H), sand = c.createLinearGradient(0, H * .802, 0, H);
   sand.addColorStop(0, mix(light(T.sand, .22), T.sky[1], .2)); sand.addColorStop(.35, T.sand); sand.addColorStop(1, dark(T.sand, .26)); shape(c, sand, edge); c.save(); c.beginPath(); edge(c); c.clip();
-  for (let i = 0; i < 26; i++) { const y = H * (.862 + i * i * .00022 + i * .0012), x0 = R() * W, l = W * (.1 + R() * .22); for (const [d, q] of [[0, alpha(dark(T.sand, .45), .17)], [2 * u, 'rgba(255,255,255,.22)']]) stroke(c, q, 2.2 * u, c => { c.moveTo(x0 - l / 2, y + d); c.bezierCurveTo(x0 - l * .2, y - 6 * u + d, x0 + l * .15, y + 6 * u + d, x0 + l / 2, y + d); }); }
-  for (let i = 0, n = Math.min(7000, W * H * .014); i < n; i++) { c.fillStyle = [alpha(dark(T.sand, .55), .3), 'rgba(255,255,255,.4)', alpha(dark(T.sand, .3), .35)][i % 3]; c.fillRect(R() * W, H * (.84 + R() * .16), 1 + R() * u, 1 + R() * u * .7); }
-  for (let i = 0; i < 90; i++) { const x = R() * W, k = R(), y = H * (.885 + k * .11), s = u * (2 + R() * 6) * (.5 + k), q = [T.rock, '#d9b99a', '#f3ece0', '#a98f86'][i % 4]; shape(c, 'rgba(40,25,60,.2)', oval(x + s * .25, y + s * .45, s * 1.15, s * .5)); shape(c, ramp(c, q, y - s * .7, y + s * .7), oval(x, y, s, s * .68, R() - .5)); shape(c, 'rgba(255,255,255,.35)', oval(x - s * .3, y - s * .28, s * .3, s * .14)); }
+  for (let i = 0; i < 26; i++) { const y = H * (.834 + i * i * .00026 + i * .00145), x0 = R() * W, l = W * (.1 + R() * .22); for (const [d, q] of [[0, alpha(dark(T.sand, .45), .17)], [2 * u, 'rgba(255,255,255,.22)']]) stroke(c, q, 2.2 * u, c => { c.moveTo(x0 - l / 2, y + d); c.bezierCurveTo(x0 - l * .2, y - 6 * u + d, x0 + l * .15, y + 6 * u + d, x0 + l / 2, y + d); }); }
+  for (let i = 0, n = Math.min(7000, W * H * .017); i < n; i++) { c.fillStyle = [alpha(dark(T.sand, .55), .3), 'rgba(255,255,255,.4)', alpha(dark(T.sand, .3), .35)][i % 3]; c.fillRect(R() * W, H * (.8 + R() * .2), 1 + R() * u, 1 + R() * u * .7); }
+  for (let i = 0; i < 90; i++) { const x = R() * W, k = R(), y = H * (.862 + k * .133), s = u * (2 + R() * 6) * (.5 + k), q = [T.rock, '#d9b99a', '#f3ece0', '#a98f86'][i % 4]; shape(c, 'rgba(40,25,60,.2)', oval(x + s * .25, y + s * .45, s * 1.15, s * .5)); shape(c, ramp(c, q, y - s * .7, y + s * .7), oval(x, y, s, s * .68, R() - .5)); shape(c, 'rgba(255,255,255,.35)', oval(x - s * .3, y - s * .28, s * .3, s * .14)); }
   for (let i = 0; i < 4; i++) { const x = W * (.08 + i * .27 + R() * .06), y = H * (.94 + R() * .035); shape(c, 'rgba(40,25,60,.2)', oval(x + 2, y + 4 * u, 13 * u, 5 * u)); shape(c, ramp(c, '#d8693f', y - 12 * u, y + 10 * u), star(x, y, 13 * u, .42)); for (let j = 0; j < 5; j++) for (let m = 1; m < 5; m++) { const a = j * TAU / 5 - Math.PI / 2; shape(c, '#ffc79a', oval(x + Math.cos(a) * m * 2.4 * u, y + Math.sin(a) * m * 2.4 * u, .9 * u, .9 * u)); } }
   c.restore(); return cv;
 }
 function drawScene(g, W, H, u, t, key) {
   const id = `${key}|${Math.round(W)}|${Math.round(H)}`; if (!sceneCache.has(id)) { if (sceneCache.size > 16) sceneCache.clear(); sceneCache.set(id, paintScene(W, H, u, key)); } g.drawImage(sceneCache.get(id), 0, 0, W, H); const T = THEMES[key];
-  for (let i = 0; i < 6; i++) { const x = W * (i * .19 - .04) + Math.sin(t * .22 + i * 2) * W * .035, a = .13 + .06 * Math.sin(t * .6 + i * 1.7); for (const k of [1, .5]) { const b = g.createLinearGradient(0, 0, 0, H * .9); b.addColorStop(0, `rgba(255,255,235,${a})`); b.addColorStop(1, 'rgba(255,255,235,0)'); const m = W * .05 * (1 - k); shape(g, b, poly(x + m * .5, 0, x + W * .055 - m * .5, 0, x + W * .2 - m, H * .9, x + W * .06 + m, H * .9)); } }
-  for (let i = 0; i < 3; i++) stroke(g, `rgba(255,255,255,${.3 - i * .08})`, (3 - i * .6) * u, c => { for (let x = 0; x <= W + 20; x += 20) c.lineTo(x, (5 + i * 9) * u + Math.sin(x * .018 / u + t * (1 + i * .3) + i) * 3.5 * u); });
+  g.save(); const dim = T.glow ? .55 : 1; g.imageSmoothingQuality = 'high';
+  for (const n of [0, 1]) { const x = Math.sin(t * .05 + n * 2) * W * .035, a = dim * (.62 + .2 * Math.sin(t * .17 + n * 2.6)); g.globalCompositeOperation = n ? 'soft-light' : 'source-over'; g.globalAlpha = n ? a : a * .42; g.drawImage(beamSheet(n), -W * .06 + x, 0, W * 1.12, H * .95); }
+  g.globalCompositeOperation = 'soft-light'; rippleOver(g, W, 0, H * .1, u, t, false, .7 * dim, 2.6, .42); g.restore();
   g.globalAlpha = .28; for (let i = 0; i < 11; i++) { const x = W + 60 - ((t * 11 + i * 23 + (i % 4) * 9) % (W + 260)), y = H * .27 + (i * 41 % 64) * u + Math.sin(t * .8 + i) * 5, q = dark(T.sky[1], .45); shape(g, q, oval(x, y, 8 * u, 3 * u)); shape(g, q, poly(x + 6 * u, y, x + 13 * u, y - 4 * u, x + 11 * u, y, x + 13 * u, y + 4 * u)); } g.globalAlpha = 1;
-  // Water-light net rippling over the sand
-  g.save(); g.globalCompositeOperation = 'soft-light'; for (let i = 0; i < 34; i++) { const x = W * ((i * .6180339) % 1) + Math.sin(t * .5 + i) * 9 * u, y = H * (.885 + (i * .37 % 1) * .11), s = (22 + i % 5 * 7) * u, p = []; for (let j = 0; j < 6; j++) { const a = j * TAU / 6, d = s * (.75 + .28 * Math.sin(t * 1.1 + i * 1.9 + j * 2.2)); p.push(x + Math.cos(a) * d * 1.5, y + Math.sin(a) * d * .36); } stroke(g, 'rgba(255,255,255,.75)', 2.4 * u, blob(...p)); } g.restore();
+  // Soft water light sliding over the sand
+  g.save(); g.beginPath(); sandEdge(g, W, H); g.clip(); g.globalCompositeOperation = 'soft-light'; rippleOver(g, W, H * .8, H, u, t, true, .85 * dim, 1.5, .5); g.restore();
   // Living plants at both sides
   for (let i = 0; i < 12; i++) {
     const s = i % 2, x = s ? W * (.995 - i * .0105) : W * (.005 + i * .0105), h = H * (.2 + (i * .37 % 1) * .3), q = T.plant[i % 3], pt = k => [x + (Math.sin(t * .8 + i + k * 2.6) * 15 + (s ? -1 : 1) * 12) * u * k * k, H * .935 - h * k];
@@ -168,10 +198,15 @@ function paintGlass(g, W, H) {
 /* ---------- decorations: painted once with texture and shading, then swayed and lit ---------- */
 const MORE_DECOR = {
   redleaf: { name: 'Crimson leaf', cost: 60, joy: 3, lvl: 1 }, brain: { name: 'Brain coral', cost: 95, joy: 5, lvl: 2 }, amphora: { name: 'Clay jars', cost: 170, joy: 7, lvl: 3 }, wood: { name: 'Driftwood', cost: 230, joy: 9, lvl: 4 }, stag: { name: 'Staghorn coral', cost: 280, joy: 10, lvl: 5 },
+  wheel: { name: 'Ferris wheel', cost: 750, joy: 17, lvl: 6, tip: 'Tap to spin it! Earns 10 coins each slow turn' },
   anchor: { name: 'Rusty anchor', cost: 460, joy: 12, lvl: 7 }, lantern: { name: 'Stone lantern', cost: 600, joy: 15, lvl: 8 }, columns: { name: 'Fallen columns', cost: 850, joy: 18, lvl: 10 }, boat: { name: 'Sunken rowboat', cost: 1300, joy: 24, lvl: 12 }, chest: { name: 'Overflowing chest', cost: 1800, joy: 30, lvl: 14 },
 };
 function tube(c, x, w, top, bot, color, w2 = w) { const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, dark(color, .22)); g.addColorStop(.28, light(color, .38)); g.addColorStop(.6, color); g.addColorStop(1, dark(color, .5)); shape(c, g, poly(x - w2 / 2, top, x + w2 / 2, top, x + w / 2, bot, x - w / 2, bot)); }
+const HUB = -88, RIM = 56, CABINS = ['#ef6f7f', '#f5c453', '#5cc4b4', '#8f7fe0'];
 const PAINT = {
+  // Ferris wheel: the stand stays still, the rim is painted flat and turned when drawn
+  wheel(c, R) { rockTexture(c, 0, 9, 116, 15, '#8d8890', R, blob(-58, 9, -50, -4, -20, -6, 22, -6, 52, -3, 58, 9), .7); tube(c, 0, 78, -11, -3, '#b98a58'); for (const s of [-1, 1]) for (const [w, q] of [[8.5, '#4a3038'], [6, '#c9a15a'], [1.8, '#f6e2a6']]) stroke(c, q, w, c => { c.moveTo(0, HUB); c.lineTo(s * 33, -8); }); stroke(c, '#4a3038', 5, c => { c.moveTo(-15, -46); c.lineTo(15, -46); }); stroke(c, '#c9a15a', 3, c => { c.moveTo(-15, -46); c.lineTo(15, -46); }); },
+  rim(c) { for (const [w, q] of [[4.4, '#6b4650'], [2.4, '#e9d3b0']]) for (let i = 0; i < 8; i++) { const a = i * TAU / 8, b = a + TAU / 8, m = a + TAU / 16; stroke(c, q, w, c => { c.moveTo(0, HUB); c.lineTo(Math.cos(a) * RIM, HUB + Math.sin(a) * RIM); }); stroke(c, q, w * .6, c => { c.moveTo(Math.cos(a) * RIM * .62, HUB + Math.sin(a) * RIM * .62); c.lineTo(Math.cos(m) * RIM, HUB + Math.sin(m) * RIM); c.lineTo(Math.cos(b) * RIM * .62, HUB + Math.sin(b) * RIM * .62); }); } for (const r of [RIM, RIM * .62]) for (const [w, q] of [[6.5, '#6b4650'], [4, '#e0705f'], [1.3, '#ffd0b4']]) stroke(c, q, r === RIM ? w : w * .7, oval(0, HUB, r, r)); },
   grass(c, R) { for (let i = 0; i < 30; i++) { const x = (R() - .5) * 46, h = 50 + R() * 66, d = x * .9 + (R() - .5) * 30, w = 3 + R() * 3, q = pick3(R, '#3f8f3c', '#6fae3e', '#2c7350'), g = c.createLinearGradient(0, 0, 0, -h); g.addColorStop(0, dark(q, .45)); g.addColorStop(1, light(q, .3)); shape(c, g, c => { c.moveTo(x - w, 3); c.quadraticCurveTo(x - w * .6, -h * .6, x + d * .7, -h); c.quadraticCurveTo(x + w * 1.4, -h * .5, x + w, 3); }); stroke(c, 'rgba(255,255,255,.22)', .9, c => { c.moveTo(x, 0); c.quadraticCurveTo(x + w * .3, -h * .55, x + d * .68, -h * .96); }); } },
   redleaf(c, R) { for (let s = 0; s < 5; s++) { const x = (s - 2) * 13, h = 62 + R() * 44, d = (s - 2) * 7; stroke(c, '#6b2436', 3, c => { c.moveTo(x * .5, 2); c.quadraticCurveTo(x, -h * .5, x + d, -h); }); for (let i = 1; i < 9; i++) { const k = i / 9, X = x * (.5 + k * .5) + d * k * k, Y = -h * k; for (const m of [-1, 1]) { const l = 21 * (1.15 - k * .55), q = pick3(R, '#c43a4a', '#e0605a', '#a02c4c'); shape(c, ramp(c, q, Y - l * .6, Y + 4), c => { c.moveTo(X, Y); c.quadraticCurveTo(X + m * l * .4, Y - l * .75, X + m * l, Y - l * .45); c.quadraticCurveTo(X + m * l * .6, Y + 3, X, Y); }); stroke(c, 'rgba(255,220,210,.45)', .9, c => { c.moveTo(X, Y); c.lineTo(X + m * l * .85, Y - l * .4); }); } } } },
   shell(c) { for (const ring of [1, 0]) for (let i = -6; i <= 6; i++) { const a = -Math.PI / 2 + i * .2, b = .108, r = 74 - Math.abs(i) * 1.6, g = c.createRadialGradient(0, 4, 8, 0, 4, r); if (ring) { g.addColorStop(0, '#fff2ea'); g.addColorStop(.45, '#f3b09c'); g.addColorStop(.7, '#e58a86'); g.addColorStop(.85, '#f8cdb8'); g.addColorStop(1, '#d1707c'); shape(c, g, c => { c.moveTo(0, 4); c.lineTo(Math.cos(a - b) * r, 4 + Math.sin(a - b) * r); c.quadraticCurveTo(Math.cos(a) * r * 1.1, 4 + Math.sin(a) * r * 1.1, Math.cos(a + b) * r, 4 + Math.sin(a + b) * r); c.closePath(); }); } else { stroke(c, 'rgba(110,40,60,.45)', 1.6, c => { c.moveTo(0, 2); c.lineTo(Math.cos(a + b) * r, 4 + Math.sin(a + b) * r); }); stroke(c, 'rgba(255,255,255,.5)', 2.2, c => { c.moveTo(Math.cos(a) * 14, 4 + Math.sin(a) * 14); c.lineTo(Math.cos(a - .02) * r * .96, 4 + Math.sin(a - .02) * r * .96); }); } } for (const r of [26, 40, 53, 64]) stroke(c, 'rgba(120,45,60,.22)', 1.6, c => c.arc(0, 4, r, -Math.PI * .88, -Math.PI * .12)); shape(c, ramp(c, '#e9a596', -10, 8), blob(-24, 6, -20, -8, 0, -11, 20, -8, 24, 6, 0, 9)); },
@@ -203,7 +238,29 @@ function spriteOf(k) {
   const g = c.createLinearGradient(-70, -120, 60, 20); g.addColorStop(0, 'rgba(255,250,220,.3)'); g.addColorStop(.45, 'rgba(255,250,220,0)'); g.addColorStop(1, 'rgba(20,20,70,.36)'); c.fillStyle = g; c.fillRect(-150, -185, 300, 230);
   const b = c.createLinearGradient(0, -22, 0, 12); b.addColorStop(0, 'rgba(60,70,60,0)'); b.addColorStop(1, 'rgba(50,60,55,.42)'); c.fillStyle = b; c.fillRect(-150, -22, 300, 60); return sprites[k] = cv;
 }
-function drawDecor(c, k, t) {
+const wheels = new WeakMap(), wheelOf = d => { if (!wheels.has(d)) wheels.set(d, { a: 0, v: 1, pay: 0 }); return wheels.get(d); };
+function drawWheel(c, a, t) {
+  c.save(); c.translate(0, HUB); c.rotate(a); c.translate(0, -HUB); c.drawImage(spriteOf('rim'), -150, -185, 300, 230); c.restore();
+  for (let i = 0; i < 16; i++) { const b = a + (i + .5) * TAU / 16, on = .35 + .65 * Math.max(0, Math.sin(t * 2.4 + i * 1.6)), x = Math.cos(b) * RIM, y = HUB + Math.sin(b) * RIM; shape(c, `rgba(255,236,150,${on * .3})`, oval(x, y, 5.5, 5.5)); shape(c, `rgba(255,248,205,${on})`, oval(x, y, 1.9, 1.9)); }
+  c.drawImage(spriteOf('wheel'), -150, -185, 300, 230); shape(c, ramp(c, '#f0b94a', HUB - 9, HUB + 9), oval(0, HUB, 9, 9)); shape(c, '#fff3c4', star(0, HUB, 5.5, .45));
+  for (let i = 0; i < 8; i++) {
+    const b = a + i * TAU / 8 - Math.PI / 2, q = CABINS[i % 4]; c.save(); c.translate(Math.cos(b) * RIM, HUB + Math.sin(b) * RIM); c.rotate(Math.sin(t * 1.7 + i) * .07);
+    for (const s of [-1, 1]) stroke(c, '#6b4650', 1.5, c => { c.moveTo(0, 0); c.lineTo(s * 8, 5); c.lineTo(s * 8, 13); });
+    shape(c, ramp(c, q, 11, 24), c => { c.moveTo(-10.5, 12); c.lineTo(10.5, 12); c.quadraticCurveTo(10, 23, 0, 24); c.quadraticCurveTo(-10, 23, -10.5, 12); }); stroke(c, dark(q, .5), 1.2, c => { c.moveTo(-10.5, 12); c.lineTo(10.5, 12); c.quadraticCurveTo(10, 23, 0, 24); c.quadraticCurveTo(-10, 23, -10.5, 12); });
+    for (const x of [-5, 0, 5]) stroke(c, 'rgba(255,255,255,.45)', 1.1, c => { c.moveTo(x, 13.5); c.lineTo(x * .55, 22); });
+    shape(c, ramp(c, light(q, .25), -3, 7), c => { c.moveTo(-11, 6); c.quadraticCurveTo(-8, -4, 0, -4.5); c.quadraticCurveTo(8, -4, 11, 6); c.quadraticCurveTo(5.5, 3, 0, 6); c.quadraticCurveTo(-5.5, 3, -11, 6); }); shape(c, '#fff3c4', oval(0, -4, 2, 2)); c.restore();
+  }
+}
+// One slow turn takes 40 seconds. Each cabin lets go of a bubble as it reaches the top.
+function turnWheels(dt, t) {
+  for (const d of t.decor) {
+    if (d.kind !== 'wheel') continue; const w = wheelOf(d), before = Math.floor(w.a / (TAU / 8)); w.a += dt * w.v * TAU / 40; w.v += (1 - w.v) * Math.min(1, dt * .4); w.pay += dt;
+    for (let i = Math.floor(w.a / (TAU / 8)) - before; i > 0; i--) { const coins = w.pay >= 38 ? 10 : 0; if (coins) w.pay = 0; bubbles.push({ x: d.x, y: (floorY() + d.y * H + (HUB - RIM - 12) * 1.56 * unit()) / H, r: coins ? 23 : rnd(8, 14), coins }); }
+  }
+}
+function spinWheel(d) { const w = wheelOf(d), first = w.v < 2; w.v = calm ? 4 : 16; beep([392, 494, 587, 784], 'sine'); burst('star', d.x * W, floorY() + d.y * H + HUB * 1.56 * unit(), 8); if (first) say('Wheee! Press and hold the wheel if you want to sell it.'); }
+function drawDecor(c, k, t, turn = t * TAU / 40) {
+  if (k === 'wheel') return drawWheel(c, turn, t);
   const lit = (a, m) => { for (const [x, y, r, q] of LIT[k] || []) { const g = c.createRadialGradient(x, y, 2, x, y, r * m), v = a * (.8 + .2 * Math.sin(t * 1.8 + x)); g.addColorStop(0, alpha(q, v)); g.addColorStop(1, alpha(q, 0)); shape(c, g, oval(x, y, r * m, r * m)); } };
   lit(.6, 1.25); c.save(); if (SWAY[k]) c.transform(1, 0, Math.sin(t * 1.1) * SWAY[k], 1, 0, 0); c.drawImage(spriteOf(k), -150, -185, 300, 230); c.restore(); lit(.22, .8);
 }
