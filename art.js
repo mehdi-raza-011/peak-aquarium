@@ -2,7 +2,9 @@
 /* Every picture in Mid Aquarium is drawn here, in code. */
 
 const TAU = Math.PI * 2;
-function mix(a, b, t) {
+const mixed = new Map();
+function mix(a, b, t) { const id = a + b + t; let q = mixed.get(id); if (!q) { if (mixed.size > 5000) mixed.clear(); mixed.set(id, q = blend(a, b, t)); } return q; }
+function blend(a, b, t) {
   const v = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = v(a), y = v(b);
   return '#' + x.map((n, i) => Math.round(n + (y[i] - n) * t).toString(16).padStart(2, '0')).join('');
 }
@@ -157,10 +159,11 @@ function drawFish(c, kind, t, o = {}) {
 
 /* ---------- Pip and coins ---------- */
 // Pip the clam collects coins; it opens as it fills.
+const shells = {};
 function drawClam(c, full, t) {
   const up = Math.max(pipGulp > 0 ? .85 : 0, full > .15 ? .3 + full * .45 + Math.sin(t * 2) * .03 : .08), A = '#7f8fc4', ink = '#38366b';
   // One ridged half-shell, hinge at 0,0; m is 1 for the lid and -1 for the base
-  const half = (m, tall) => {
+  const half = (m, tall) => { if (!shells[m]) { const s = shells[m] = sheet(330, 270), q = s.getContext('2d'); q.scale(3, 3); q.translate(6, 60); paintHalf(q, m, tall); } c.drawImage(shells[m], -6, -60, 110, 90); }, paintHalf = (c, m, tall) => {
     const p = c => { c.moveTo(0, 0); c.bezierCurveTo(4, -tall * m * 1.05, 82, -tall * m * 1.2, 96, -4 * m); for (let k = 6; k > 0; k--) c.quadraticCurveTo(k * 15 + 1, 6 * m, k * 15 - 7, -2 * m); c.closePath(); };
     const g = c.createLinearGradient(0, -tall, 30, tall * .5); g.addColorStop(0, light(A, .5)); g.addColorStop(.5, A); g.addColorStop(1, dark(A, .5)); shape(c, g, p); c.save(); c.beginPath(); p(c); c.clip();
     for (let k = 0; k < 8; k++) { const x = 6 + k * 12.5; stroke(c, alpha(ink, .4), 1.8, c => { c.moveTo(44, -tall * m); c.quadraticCurveTo((x + 44) / 2 + (x - 48) * .3, -tall * m * .6, x, 2 * m); }); stroke(c, 'rgba(255,255,255,.35)', 2.4, c => { c.moveTo(46, -tall * m); c.quadraticCurveTo((x + 48) / 2 + (x - 48) * .3, -tall * m * .6, x + 5, 2 * m); }); }

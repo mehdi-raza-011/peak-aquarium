@@ -12,7 +12,7 @@ Use the link above on a computer or phone. To play from a download, open `index.
 
 - Raise twenty kinds of fish and pair them to discover twelve hybrids.
 - Work through ten chapters of goals.
-- Unlock four tanks with six kinds of scenery and twenty-one decorations.
+- Unlock four tanks with six kinds of scenery and thirty-two decorations.
 - Teach four tricks and put on a show.
 - Play two mini-games, Bubble Rush and Current Dash.
 - Dress fish in eight outfits that earn extra coins, and collect twelve badges.

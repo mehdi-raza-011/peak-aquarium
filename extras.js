@@ -75,7 +75,7 @@ const gameFish = () => mine().fish[racer % Math.max(1, mine().fish.length)] || n
 const EXTRA = {
   games(title, text) {
     title('Mini-games'); text(paid() ? `You can win coins in ${paid()} more games today.` : 'You\'ve won all of today\'s game coins. You can still play for a high score!');
-    const f = gameFish(), pic = (theme, fn) => { const c = el('canvas', { width: 280, height: 200 }), q = c.getContext('2d'); drawScene(q, 280, 200, .4, 4, theme); fn(q); return c; };
+    const f = gameFish(), pic = (theme, fn) => { const c = el('canvas', { width: 280, height: 200 }), q = c.getContext('2d'); paintSoon(() => { drawScene(q, 280, 200, .4, 4, theme); fn(q); }); return c; };
     panel.append(el('div', { className: 'grid wide' },
       card(pic('sunset', q => { for (const [x, y, r, k] of [[70, 80, 28, 0], [140, 120, 36, 1], [215, 70, 26, 2], [195, 145, 20, 0]]) rushBubble(q, x, y, r, k); }), 'Bubble Rush', `Pop as many as you can in 30 seconds. Watch out for urchins! Best: ${S.best.rush || 0}`, btn('Play', () => startArcade('rush'), 'go', { ariaLabel: 'Play Bubble Rush' })),
       card(pic('kelp', q => { q.save(); q.translate(90, 100); q.scale(.8, .8); drawFish(q, f.kind, 1, { happy: true, look: f.look, hat: f.hat }); q.restore(); inked(q, '#fff27a', star(175, 75, 15), '#d98a1c', 2); urchin(q, 220, 130, 20, 1); }), 'Current Dash', `Ride the current, grab stars and dodge urchins. Best: ${S.best.dash || 0}`, btn(`Swimmer: ${f.name}`, () => { racer++; show('games'); }), btn('Play', () => startArcade('dash'), 'go', { ariaLabel: 'Play Current Dash' }))));
