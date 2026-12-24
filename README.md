@@ -1,27 +1,27 @@
 # Mid Aquarium
 
-A cheerful fish tank game for the browser. Raise fish, teach them tricks, decorate your tanks and help the neighbors.
+A cheerful fish tank game for the browser. Raise fish, discover hybrids, teach tricks and decorate your tanks.
 
 ## Play
 
-Open `index.html` in a browser. There is nothing to install or build. Your tanks save in that browser.
+Open `index.html` in a browser. There is nothing to install or build. Your tanks save in that browser, and the game works offline.
 
 ## Things to do
 
-- Raise ten kinds of fish. Feed them, scrub algae and pop coin bubbles.
+- Raise twenty kinds of fish and pair them to discover twelve hybrids.
+- Work through ten chapters of goals.
+- Unlock four tanks with six kinds of scenery and twenty decorations.
 - Teach four tricks and put on a show.
-- Hatch eggs into babies with blended colors and, sometimes, a rare pattern.
-- Unlock four tanks with four kinds of scenery and ten decorations.
 - Play two mini-games, Bubble Rush and Current Dash.
-- Dress fish in eight outfits and earn twelve badges.
-- Visit three neighbors and help look after their tanks.
-- Collect a daily bonus, finish daily jobs and empty Pip the clam.
+- Dress fish in eight outfits that earn extra coins, and collect twelve badges.
+- Let Pip the clam collect coins and Scrubby eat algae, or do it faster yourself.
 
 ## Files
 
 - `index.html`: page layout
 - `style.css`: interface styling
-- `art.js`: fish, decorations and scenery, all drawn in code
+- `art.js`: drawing tools and the first ten fish
+- `reef.js`: scenery, decorations, newer fish, hybrids, helpers and chapters
 - `extras.js`: outfits, eggs, badges and mini-games
 - `game.js`: game rules, prices, sound and music
 

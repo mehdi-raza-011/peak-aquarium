@@ -3,13 +3,15 @@
 
 /* ---------- outfits ---------- */
 const HATS = {
-  bow: { name: 'Polka bow', cost: 60 }, daisy: { name: 'Daisy', cost: 60 }, party: { name: 'Party cone', cost: 90 }, beanie: { name: 'Bobble beanie', cost: 120 },
-  shades: { name: 'Beach shades', cost: 150 }, straw: { name: 'Straw hat', cost: 180 }, chef: { name: 'Chef puff', cost: 240 }, crown: { name: 'Coral crown', cost: 500 },
+  bow: { name: 'Polka bow', cost: 60, more: 10 }, daisy: { name: 'Daisy', cost: 60, more: 10 }, party: { name: 'Party cone', cost: 90, more: 15 }, beanie: { name: 'Bobble beanie', cost: 120, more: 20 },
+  shades: { name: 'Beach shades', cost: 150, more: 25 }, straw: { name: 'Straw hat', cost: 180, more: 30 }, chef: { name: 'Chef puff', cost: 240, more: 40 }, crown: { name: 'Coral crown', cost: 500, more: 50 },
 };
+// An outfit adds its share of extra coins to every bubble. Part coins become a chance of a whole one, so cheap fish gain too.
+const coinDrop = f => { const n = Math.max(1, Math.round(SPECIES[f.kind].sell * .04 * (1 + f.rank * .5))); return n + (HATS[f.hat] ? Math.floor(n * HATS[f.hat].more / 100 + Math.random()) : 0); };
 // Where things sit on each fish: head x, y, tilt, then eye x, y, radius.
 const HEADS = { blandfin: [8, -31, .1, 17, -6, 11], shrug: [12, -25, .25, 16, -5, 10], loaf: [4, -38, .05, 14, -9, 13], noodle: [36, -20, .1, 41, -4, 9], kite: [15, -31, .6, 18, -6, 10], lamp: [-4, -34, -.1, 16, -7, 12], horse: [7, -53, .05, 12, -35, 10], jelly: [0, -44, 0, 18, -10, 10], ray: [22, -20, .35, 17, -6, 10], turtle: [36, -26, -.15, 44, -9, 9] };
 function drawHat(c, kind, hat, t) {
-  const [x, y, a, ex, ey, er] = HEADS[kind], ink = '#3a1f5c'; c.save();
+  const [x, y, a, ex, ey, er] = headOf(kind), ink = '#3a1f5c'; c.save();
   if (hat === 'shades') {
     c.translate(ex, ey); stroke(c, ink, 4, c => { c.moveTo(-er * 2.4, -4); c.lineTo(er * 1.4, -3); });
     for (const X of kind === 'jelly' ? [-26, 0] : [0]) { inked(c, '#ff6f86', c => c.roundRect(X - er * 1.25, -er, er * 2.5, er * 1.95, er * .8), ink, 2.6); shape(c, '#4a2a78', c => c.roundRect(X - er * .95, -er * .72, er * 1.9, er * 1.4, er * .6)); stroke(c, 'rgba(255,255,255,.75)', 2.4, c => { c.moveTo(X - er * .5, er * .3); c.lineTo(X, -er * .4); }); }
@@ -39,20 +41,20 @@ function drawEgg(c, e, t) {
 function warmEggs(t, dt, away) {
   const ready = []; for (const e of t.eggs) { e.warm += dt; e.tap = Math.max(0, e.tap - dt); if (e.warm >= HATCH) ready.push(e); } if (!ready.length) return;
   t.eggs = t.eggs.filter(e => !ready.includes(e));
-  for (const e of ready) { Object.assign(e.kid, { x: e.x, y: .78, tx: e.x, ty: .5 }); t.fish.push(e.kid); did('hatch'); if (!away && !guest && t === mine() && !arcade) { sparkle(e.kid); burst('confetti', e.x * W, H * .7, 14); beep([392, 523, 659, 784]); say(`${e.kid.name} hatched! A baby ${kindName(e.kid)}!`); addXp(15); } else if (!away) say(`An egg hatched! Say hello to ${e.kid.name}.`); }
+  for (const e of ready) { Object.assign(e.kid, { x: e.x, y: .78, tx: e.x, ty: .5 }); t.fish.push(e.kid); did('hatch'); const found = discover(e.kid); if (!away && t === mine() && !arcade) { sparkle(e.kid); burst('confetti', e.x * W, H * .7, 14); beep([392, 523, 659, 784]); say(found ? `A new hybrid! Meet ${e.kid.name} the ${kindName(e.kid)}. You earned 100 coins.` : `${e.kid.name} hatched! A baby ${kindName(e.kid)}!`); addXp(15); } else if (!away) say(`An egg hatched! Say hello to ${e.kid.name}.`); }
 }
 function tapEgg(e) { if (e.tap > 0) return say(`This egg is cozy. It will hatch in about ${Math.ceil(HATCH - e.warm)}s.`); e.tap = 3; e.warm += 8; burst('heart', e.x * W, floorY() - 50 * unit(), 5); beep([330, 392], 'sine'); say('You warmed the egg. It will hatch a little sooner!'); }
 function eggCard() { return card(picture(q => drawEgg(q, { warm: 0, a: '#b79bff', b: '#ffd23e' }, 0), 1.9, 165), 'Mystery egg', 'Any fish, with a better chance of a rare pattern!', btn('130 coins', buyEgg, S.coins >= 130 ? 'go' : '', { ariaLabel: 'Buy Mystery egg for 130 coins' })); }
 function buyEgg() {
-  if (!room() || !pay(130)) return; const can = Object.keys(SPECIES).filter(k => SPECIES[k].lvl <= S.level + 1), kid = newFish(pick(can.slice(-4))), roll = Math.random(), pat = roll < .08 ? 'stars' : roll < .22 ? 'stripes' : roll < .42 ? 'spots' : '', col = pick(['#ff9f45', '#ff6fa8', '#6fe0d0', '#8a5cf0', '#8fd64f', '#4f8dff', '#ffd23e']);
+  if (!room() || !pay(130)) return; const can = shopList(SPECIES).map(x => x[0]).filter(k => SPECIES[k].lvl <= S.level + 1), kid = newFish(pick(can.slice(-5))), roll = Math.random(), pat = roll < .08 ? 'stars' : roll < .22 ? 'stripes' : roll < .42 ? 'spots' : '', col = pick(['#ff9f45', '#ff6fa8', '#6fe0d0', '#8a5cf0', '#8fd64f', '#4f8dff', '#ffd23e']);
   kid.look = { body: col, fin: pick(['#ffd84d', '#ff8a5c', '#a9f0ff', '#ff9be0', '#b6ec6a']), pat, ink: pat === 'stars' ? '#fff27a' : pick(['#fffaf0', dark(col, .45)]) }; mine().eggs.push(eggOf(kid)); beep([330, 440, 554]); say('Tap the egg with the Hand to keep it warm!'); save(); show(null);
 }
 
 /* ---------- badges ---------- */
 const stat = k => S.stats[k] || 0;
 const BADGES = {
-  feed: ['Snack Captain', 'Serve 100 snacks', 100, 80, () => stat('feed')], scrub: ['Squeaky Clean', 'Scrub 25 algae spots', 25, 80, () => stat('scrub')], pop: ['Bubble Boss', 'Pop 60 coin bubbles', 60, 80, () => stat('pop')], sell: ['Friendly Shopkeeper', 'Sell 15 fish', 15, 100, () => stat('sell')],
-  hatch: ['Egg Whisperer', 'Hatch 5 eggs', 5, 120, () => stat('hatch')], train: ['Top Trainer', 'Finish 12 trick lessons', 12, 120, () => stat('train')], show: ['Showtime', 'Put on 5 shows', 5, 100, () => stat('show')], visit: ['Good Neighbor', 'Help neighbors 7 times', 7, 150, () => stat('visit')],
+  feed: ['Snack Captain', 'Serve 100 snacks', 100, 80, () => stat('feed')], scrub: ['Squeaky Clean', 'Clear 25 algae spots', 25, 80, () => stat('scrub')], pop: ['Bubble Boss', 'Pop 60 coin bubbles', 60, 80, () => stat('pop')], sell: ['Friendly Shopkeeper', 'Sell 15 fish', 15, 100, () => stat('sell')],
+  hatch: ['Egg Whisperer', 'Hatch 5 eggs', 5, 120, () => stat('hatch')], train: ['Top Trainer', 'Finish 12 trick lessons', 12, 120, () => stat('train')], show: ['Showtime', 'Put on 5 shows', 5, 100, () => stat('show')], cross: ['Matchmaker', 'Pair different kinds 8 times', 8, 150, () => stat('cross')],
   kinds: ['Full House', 'Own 6 kinds of fish at once', 6, 200, () => new Set(S.tanks.flatMap(t => t.fish.map(f => f.kind))).size], hats: ['Dressed to Swim', 'Collect 4 outfits', 4, 100, () => S.wardrobe.length], rush: ['Rush Hero', 'Score 80 in Bubble Rush', 80, 100, () => S.best.rush || 0], level: ['Big Splash', 'Reach level 10', 10, 300, () => S.level],
 };
 function drawBadge(c, k, won) {
@@ -60,7 +62,7 @@ function drawBadge(c, k, won) {
   inked(c, q, c => { for (let i = 0; i < 24; i++) { const a = i * TAU / 24, R = i % 2 ? 40 : 46; c.lineTo(Math.cos(a) * R, Math.sin(a) * R - 8); } c.closePath(); }, ink); inked(c, won ? '#fff3b8' : '#ebe6f0', oval(0, -8, 32, 32), ink, 2);
   c.save(); c.translate(0, -8); if (!won) c.globalAlpha = .3;
   if (k === 'feed') for (const [x, y] of [[-10, 6], [9, 8], [0, -9]]) inked(c, '#ffa03c', oval(x, y, 9, 7), ink, 2); else if (k === 'scrub') inked(c, '#7fe08a', c => c.roundRect(-20, -12, 40, 24, 7), ink); else if (k === 'pop') { inked(c, '#bdf4ff', oval(0, 0, 19, 19), ink); shape(c, '#fff', oval(-7, -8, 5, 3.4)); } else if (k === 'sell') coin(c, 0, 0, 19);
-  else if (k === 'hatch') { c.translate(0, 22); c.scale(.65, .65); drawEgg(c, { warm: 60, a: '#b79bff', b: '#ff8fae' }, 0); } else if (k === 'train') inked(c, '#b79bff', star(0, 1, 23), ink); else if (k === 'show') { inked(c, '#ff8a5c', poly(-20, -14, 20, -14, 12, 16, -12, 16), ink); inked(c, '#fff', star(0, -1, 9), ink, 1.6); } else if (k === 'visit') inked(c, '#ff6f9c', heart(0, 1, 17), ink);
+  else if (k === 'hatch') { c.translate(0, 22); c.scale(.65, .65); drawEgg(c, { warm: 60, a: '#b79bff', b: '#ff8fae' }, 0); } else if (k === 'train') inked(c, '#b79bff', star(0, 1, 23), ink); else if (k === 'show') { inked(c, '#ff8a5c', poly(-20, -14, 20, -14, 12, 16, -12, 16), ink); inked(c, '#fff', star(0, -1, 9), ink, 1.6); } else if (k === 'cross') inked(c, '#ff6f9c', heart(0, 1, 17), ink);
   else if (k === 'hats') { c.translate(0, 13); c.translate(0, 44); drawHat(c, 'jelly', 'crown', 0); } else if (k === 'rush') inked(c, '#37c8d8', poly(4, -22, -14, 4, -1, 4, -5, 22, 14, -5, 2, -5), ink); else { c.scale(.42, .42); drawFish(c, k === 'level' ? 'ray' : 'blandfin', 1, { happy: true }); }
   c.restore();
 }
@@ -84,11 +86,11 @@ const EXTRA = {
     panel.querySelectorAll('.bar').forEach(b => { b.style.width = '100%'; });
   },
   dress(title, text, f) {
-    title(`Dress up ${f.name}`); text('Buy an outfit once and any of your fish can wear it.');
-    panel.append(grid(...Object.entries(HATS).map(([k, h]) => { const own = S.wardrobe.includes(k), on = f.hat === k; return card(picture(q => drawFish(q, f.kind, 1, { happy: true, look: f.look, hat: k }), 1.15, 120), h.name, on ? 'Wearing it now' : own ? 'Yours' : 'New', own ? btn(on ? 'Take off' : 'Wear', () => wear(f, on ? null : k), 'go', { ariaLabel: `${on ? 'Take off' : 'Wear'} ${h.name}` }) : btn(`${h.cost} coins`, () => { if (!pay(h.cost)) return; S.wardrobe.push(k); beep([330, 440, 554]); wear(f, k); checkBadges(); }, S.coins >= h.cost ? 'go' : '', { ariaLabel: `Buy ${h.name} for ${h.cost} coins` })); })), el('div', { className: 'acts' }, btn('Back', () => show('one'))));
+    title(`Dress up ${f.name}`); text('Outfits make a fish drop more coins. Buy one once and all your fish can wear it.');
+    panel.append(grid(...Object.entries(HATS).map(([k, h]) => { const own = S.wardrobe.includes(k), on = f.hat === k; return card(picture(q => drawFish(q, f.kind, 1, { happy: true, look: f.look, hat: k }), 1.15, 120), h.name, `+${h.more}% coins${on ? ', wearing it now' : own ? ', yours' : ''}`, own ? btn(on ? 'Take off' : 'Wear', () => wear(f, on ? null : k), 'go', { ariaLabel: `${on ? 'Take off' : 'Wear'} ${h.name}` }) : btn(`${h.cost} coins`, () => { if (!pay(h.cost)) return; S.wardrobe.push(k); beep([330, 440, 554]); wear(f, k); checkBadges(); }, S.coins >= h.cost ? 'go' : '', { ariaLabel: `Buy ${h.name} for ${h.cost} coins` })); })), el('div', { className: 'acts' }, btn('Back', () => show('one'))));
   },
 };
-function wear(f, k) { f.hat = k; if (k) { sparkle(f); say(`${f.name} looks fabulous!`); } save(); show('dress'); }
+function wear(f, k) { f.hat = k; if (k) { sparkle(f); say(`${f.name} looks fabulous and drops ${HATS[k].more}% more coins!`); } save(); show('dress'); }
 
 /* ---------- mini-games ---------- */
 let arcade = null;

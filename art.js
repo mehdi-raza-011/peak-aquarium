@@ -22,37 +22,44 @@ const star = (x, y, r, k = .48) => c => { c.moveTo(x, y - r); for (let i = 1; i 
 const heart = (x, y, r) => c => { c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.7, y - r * .2, x - r * .8, y - r * 1.3, x, y - r * .45); c.bezierCurveTo(x + r * .8, y - r * 1.3, x + r * 1.7, y - r * .2, x, y + r); c.closePath(); };
 
 /* ---------- fish ---------- */
+let iris = '#6a48cc', shut = null;
 function eye(c, x, y, r, t, sad) {
-  if ((t + x) % 4.3 < .13) return stroke(c, '#3a1f5c', 3, c => c.arc(x, y, r * .8, .2, Math.PI - .2));
-  inked(c, '#ffffff', oval(x, y, r, r * 1.12), '#3a1f5c', 1.8);
-  shape(c, '#3a1f5c', oval(x + r * .16, y + r * .1, r * .74, r * .86));
-  shape(c, '#6a48cc', oval(x + r * .16, y + r * .34, r * .58, r * .56)); shape(c, '#a98bff', oval(x + r * .16, y + r * .6, r * .4, r * .24)); shape(c, '#2a1445', oval(x + r * .18, y + r * .08, r * .4, r * .48));
-  shape(c, '#ffffff', oval(x + r * .38, y - r * .3, r * .28, r * .3)); shape(c, '#ffffff', oval(x - r * .18, y + r * .42, r * .14, r * .14));
-  if (sad) stroke(c, '#3a1f5c', 2.6, c => { c.moveTo(x - r * .9, y - r * 1.25); c.lineTo(x + r * .5, y - r * 1.65); });
+  r *= .92; if (shut === null ? (t + x) % 4.3 < .13 : shut) return stroke(c, '#33223f', 2.4, c => c.arc(x, y, r * .8, .2, Math.PI - .2));
+  shape(c, 'rgba(30,15,40,.28)', oval(x, y, r * 1.2, r * 1.28)); inked(c, '#fbf7f0', oval(x, y, r, r * 1.07), '#33223f', 1.2);
+  const X = x + r * .14, Y = y + r * .06, g = c.createRadialGradient(X, Y + r * .3, r * .15, X, Y, r * .82); g.addColorStop(0, light(iris, .5)); g.addColorStop(.6, iris); g.addColorStop(1, dark(iris, .65));
+  shape(c, g, oval(X, Y, r * .78, r * .86)); shape(c, '#150b22', oval(X + r * .03, Y, r * .47, r * .54));
+  shape(c, '#ffffff', oval(x + r * .38, y - r * .32, r * .25, r * .27)); shape(c, 'rgba(255,255,255,.8)', oval(x - r * .16, y + r * .42, r * .12, r * .12));
+  stroke(c, 'rgba(30,15,40,.45)', 1.6, c => c.ellipse(x, y, r * 1.08, r * 1.14, 0, Math.PI * 1.1, Math.PI * 1.85));
+  if (sad) stroke(c, '#33223f', 2.4, c => { c.moveTo(x - r * .9, y - r * 1.25); c.lineTo(x + r * .5, y - r * 1.65); });
 }
 function face(c, x, y, r, t, o, mx = x + 14, my = y + 17) {
   eye(c, x, y, r, t, o.sad);
-  shape(c, 'rgba(255,90,130,.42)', oval(x - r * .5, my - 1, r * .52, r * .32));
+  shape(c, 'rgba(255,90,120,.26)', oval(x - r * .4, my - 1, r * .5, r * .3));
   if (o.sad) stroke(c, '#3a1f5c', 2.6, c => { c.moveTo(mx - 5, my + 3); c.quadraticCurveTo(mx, my - 3, mx + 5, my + 3); });
-  else if (o.happy) { inked(c, '#8d1f4f', c => { c.moveTo(mx - 7, my - 3); c.quadraticCurveTo(mx, my + 13, mx + 7, my - 3); c.closePath(); }, '#3a1f5c', 2); shape(c, '#ff7d96', oval(mx, my + 3, 3.4, 2)); }
+  else if (o.happy) { inked(c, '#8d1f4f', c => { c.moveTo(mx - 6, my - 2); c.quadraticCurveTo(mx, my + 9, mx + 6, my - 3); c.quadraticCurveTo(mx, my, mx - 6, my - 2); }, '#33223f', 1.5); shape(c, '#e8788c', oval(mx + .5, my + 2, 2.4, 1.1)); }
   else stroke(c, '#3a1f5c', 2.6, c => { c.moveTo(mx - 6, my - 2); c.quadraticCurveTo(mx, my + 6, mx + 6, my - 2); });
 }
 // Rows of overlapping scales, fading toward the face.
 function scales(c, color, top, bottom) {
-  for (let row = 0, y = top + 7; y < bottom; y += 8.5, row++) for (let x = -40 + (row % 2) * 5.5; x < 12; x += 11) {
-    c.globalAlpha = .5 * Math.min(1, (14 - x) / 26);
-    stroke(c, dark(color, .32), 1.5, c => c.arc(x, y, 5.6, -1.25, 1.25)); stroke(c, light(color, .6), 1.1, c => c.arc(x - 1.8, y, 5.6, -.9, .3));
+  for (const [from, to, a] of [[-52, -6, .5], [-6, 10, .36], [10, 24, .18]]) {
+    c.globalAlpha = a;
+    for (const [q, w, d, r0, r1] of [[dark(color, .42), 1.1, 0, -1.2, 1.2], [light(color, .7), .9, -1.5, -.9, .35]]) stroke(c, q, w, c => {
+      for (let row = 0, y = top + 4; y < bottom; y += 5.6, row++) for (let x = -52 + (row % 2) * 3.7; x < to; x += 7.4) if (x >= from) { c.moveTo(x + d + Math.cos(r0) * 4, y + Math.sin(r0) * 4); c.arc(x + d, y, 4, r0, r1); }
+    });
   }
   c.globalAlpha = 1;
 }
-function body(c, color, look, top, bottom, path, scaly) {
+function body(c, color, look, top, bottom, path, scaly, mark) {
   const h = bottom - top;
   shape(c, ramp(c, color, top, bottom), path);
   c.save(); c.beginPath(); path(c); c.clip();
   if (scaly) {
     shape(c, light(color, .55) + 'aa', oval(8, bottom, 40, (bottom - top) * .3));
-    scales(c, color, top, bottom);
   }
+  if (mark) mark();
+  if (scaly) { scales(c, color, top, bottom); c.globalAlpha = .4; stroke(c, dark(color, .5), 1.1, c => { c.moveTo(12, top + h * .42); c.quadraticCurveTo(-16, top + h * .36, -46, top + h * .5); }); c.globalAlpha = 1; }
+  // Darker back, pale belly and light falling from above, the way real fish are shaded
+  const sh = c.createLinearGradient(0, top, 0, bottom); sh.addColorStop(0, alpha(dark(color, .55), .5)); sh.addColorStop(.3, alpha(dark(color, .4), .06)); sh.addColorStop(.62, 'rgba(255,255,255,.1)'); sh.addColorStop(.84, 'rgba(255,255,255,.2)'); sh.addColorStop(1, alpha(dark(color, .6), .42)); shape(c, sh, c => c.rect(-70, top - 6, 140, h + 12));
   shape(c, dark(color, .45) + '38', c => { c.rect(-60, top - 4, 120, h + 8); c.ellipse(2, top + h * .4, 52, h * .56, 0, 0, TAU, true); });
   if (look && look.pat) {
     c.globalAlpha = .9;
@@ -64,19 +71,23 @@ function body(c, color, look, top, bottom, path, scaly) {
     }
     c.globalAlpha = 1;
   }
-  shape(c, 'rgba(255,255,255,.5)', oval(-4, top + h * .13, 22, h * .075, -.06)); shape(c, 'rgba(255,255,255,.7)', oval(-26, top + h * .24, 3.5, 3));
+  const hi = c.createRadialGradient(2, top + h * .24, 1, 2, top + h * .24, 30); hi.addColorStop(0, 'rgba(255,255,255,.55)'); hi.addColorStop(1, 'rgba(255,255,255,0)'); shape(c, hi, oval(2, top + h * .24, 30, h * .13, -.05));
   c.restore();
-  c.strokeStyle = dark(color, .55); c.lineWidth = 2.8; c.lineJoin = 'round'; c.beginPath(); path(c); c.stroke();
+  c.strokeStyle = dark(color, .6); c.lineWidth = 1.5; c.lineJoin = 'round'; c.beginPath(); path(c); c.stroke();
 }
 // Fish are about 110 units long, face right, and are centred on 0,0. o: { sad, happy, look }
 function drawFish(c, kind, t, o = {}) {
   const look = o.look, b = look ? look.body : SPECIES[kind].body, f = look ? look.fin : SPECIES[kind].fin;
-  const w = Math.sin(t * 7) * 6, fl = Math.sin(t * 9) * 5, line = dark(f, .5), fin = p => {
-    shape(c, ramp(c, f, -40, 40), p); c.save(); c.beginPath(); p(c); c.clip();
-    stroke(c, light(f, .65), 7, p);
-    c.globalAlpha = .42; for (let i = 0; i < 44; i++) { const a = i * TAU / 44; stroke(c, line, 1.4, c => { c.moveTo(Math.cos(a) * 14, Math.sin(a) * 14); c.lineTo(Math.cos(a) * 105, Math.sin(a) * 105); }); }
-    c.globalAlpha = 1; c.restore(); c.strokeStyle = line; c.lineWidth = 2.6; c.lineJoin = 'round'; c.beginPath(); p(c); c.stroke();
+  const ph = o.phase === undefined ? t * 7 : o.phase; shut = o.phase === undefined ? null : !!o.blink;
+  const w = Math.sin(ph) * 6, fl = Math.sin(ph + 1) * 5, line = dark(f, .5), fin = p => {
+    c.globalAlpha = .9; shape(c, ramp(c, f, -46, 46), p); c.globalAlpha = 1; c.save(); c.beginPath(); p(c); c.clip();
+    c.globalAlpha = .5; stroke(c, light(f, .75), 8, p); c.globalAlpha = .4;
+    for (const [q, d, lw] of [[line, 0, 1.1], [light(f, .8), .03, .9]]) stroke(c, q, lw, c => { for (let i = 0; i < 64; i++) { const a = i * TAU / 64 + d; c.moveTo(Math.cos(a) * 14, Math.sin(a) * 14); c.lineTo(Math.cos(a) * 125, Math.sin(a) * 125); } });
+    const near = c.createRadialGradient(0, 0, 18, 0, 0, 62); near.addColorStop(0, dark(f, .55)); near.addColorStop(1, alpha(dark(f, .4), 0)); c.globalAlpha = .55; shape(c, near, c => c.rect(-130, -130, 260, 260));
+    c.globalAlpha = 1; c.restore(); c.strokeStyle = line; c.lineWidth = 1.5; c.lineJoin = 'round'; c.beginPath(); p(c); c.stroke();
   }, gill = (x, r) => stroke(c, dark(b, .4), 2.2, c => c.arc(x, 2, r, 2.2, 4)), dots = (q, ...p) => { for (let i = 0; i < p.length; i += 3) shape(c, q, oval(p[i], p[i + 1], p[i + 2], p[i + 2])); };
+  iris = dark(mix(f, '#c98a2e', .45), .2);
+  if (SPECIES[kind].form) return drawForm(c, SPECIES[kind], b, f, t, o, { fin, gill, dots, ph }, kind);
   if (kind === 'blandfin') {
     fin(c => { c.moveTo(-28, 0); c.bezierCurveTo(-46, -36 + w, -76, -30 + w, -58, w); c.bezierCurveTo(-76, 30 + w, -46, 36 + w, -28, 0); });
     fin(c => { c.moveTo(-20, -25); c.bezierCurveTo(-18, -54, 6, -50, 14, -28); });
@@ -95,7 +106,7 @@ function drawFish(c, kind, t, o = {}) {
     c.save(); c.beginPath(); c.arc(0, 0, 37, 0, TAU); c.clip(); shape(c, 'rgba(255,255,255,.55)', oval(6, 34, 36, 21)); c.globalAlpha = .5; for (let i = 0; i < 4; i++) stroke(c, dark(b, .2), 1.4, c => c.arc(6, 14 + i * 6, 20 - i * 3, .5, 2.6)); c.globalAlpha = 1; c.restore(); dots(dark(b, .28), -20, -20, 3.6, -11, -28, 2.8, -27, -9, 2.6, 0, -32, 2.4, -14, -14, 2, 13, -31, 2);
     fin(blob(-16, 0, -30, 2 + fl, -28, 16 + fl, -10, 12)); face(c, 14, -9, 13, t, o);
   } else if (kind === 'noodle') {
-    const y = x => Math.sin(x / 14 - t * 5) * 11 * (30 - x) / 95, run = d => c => { for (let x = -66; x <= 30; x += 4) c.lineTo(x, y(x) + d(x)); };
+    const y = x => Math.sin(x / 14 - ph) * 11 * (30 - x) / 95, run = d => c => { for (let x = -66; x <= 30; x += 4) c.lineTo(x, y(x) + d(x)); };
     stroke(c, line, 13, run(x => -10 - Math.abs(Math.sin(x / 5)) * 5)); stroke(c, f, 8, run(x => -10 - Math.abs(Math.sin(x / 5)) * 5));
     stroke(c, dark(b, .55), 24, run(() => 0)); stroke(c, b, 19, run(() => 0)); stroke(c, light(b, .5), 4, run(() => -5));
     c.globalAlpha = .55; for (let x = -58; x < 20; x += 6) stroke(c, dark(b, .35), 1.5, c => c.arc(x - 4, y(x) + 1, 7, -.9, .9)); c.globalAlpha = 1; if (!look || !look.pat) for (let x = -56; x < 18; x += 12) dots(f, x, y(x) + 2, 2.8);
@@ -106,11 +117,11 @@ function drawFish(c, kind, t, o = {}) {
     const gl = c.createRadialGradient(52, -38, 2, 52, -38, 42); gl.addColorStop(0, 'rgba(255,246,150,.95)'); gl.addColorStop(1, 'rgba(255,230,110,0)'); shape(c, gl, oval(52, -38, 42, 42));
     stroke(c, dark(b, .4), 4, c => { c.moveTo(4, -28); c.quadraticCurveTo(20, -66, 48, -44); }); inked(c, '#fff27a', star(52, -38, 13 + fl * .3), '#d98a1c', 2);
     fin(blob(-30, 0, -50, -28 + w, -66, -18 + w, -56, w, -66, 18 + w, -50, 28 + w)); fin(blob(-20, -26, -18, -44, 0, -42, 4, -28));
-    body(c, b, look, -35, 35, c => { c.moveTo(43, 4); c.bezierCurveTo(40, -42, -26, -44, -36, 0); c.bezierCurveTo(-26, 44, 40, 42, 43, 4); }, true); gill(10, 21); for (let i = 0; i < 5; i++) { const x = -26 + i * 8, y = -9 - Math.sin(i * .8) * 7, q = .55 + .45 * Math.sin(t * 3 + i); dots(`rgba(255,242,122,${q * .35})`, x, y, 5.5); dots(`rgba(255,250,190,${.4 + q * .6})`, x, y, 2.4); }
+    body(c, b, look, -35, 35, c => { c.moveTo(43, 4); c.bezierCurveTo(40, -42, -26, -44, -36, 0); c.bezierCurveTo(-26, 44, 40, 42, 43, 4); }, true); gill(10, 21); for (let i = 0; i < 5; i++) { const x = -26 + i * 8, y = -9 - Math.sin(i * .8) * 7, q = .55 + .45 * Math.sin(ph + i); dots(`rgba(255,242,122,${q * .35})`, x, y, 5.5); dots(`rgba(255,250,190,${.4 + q * .6})`, x, y, 2.4); }
     fin(blob(-14, 8, -30, 12 + fl, -20, 26 + fl, -4, 18)); face(c, 16, -7, 12, t, o);
   } else if (kind === 'jelly') {
-    const p = Math.sin(t * 3) * 3;
-    for (let i = -3; i <= 3; i++) stroke(c, i % 2 ? f : light(b, .25), i % 2 ? 8 : 5, c => { for (let y = 8; y <= (i % 2 ? 42 : 56); y += 4) c.lineTo(i * 10 + Math.sin(y / 8 + t * 3 + i) * 5, y); });
+    const p = Math.sin(ph) * 3;
+    for (let i = -3; i <= 3; i++) stroke(c, i % 2 ? f : light(b, .25), i % 2 ? 8 : 5, c => { for (let y = 8; y <= (i % 2 ? 42 : 56); y += 4) c.lineTo(i * 10 + Math.sin(y / 8 + ph + i) * 5, y); });
     body(c, b, look, -44, 20, c => { c.moveTo(-42 - p, 10); c.bezierCurveTo(-46, -62 + p, 46, -62 + p, 42 + p, 10); for (let i = 3; i > -3; i--) c.quadraticCurveTo(i * 14 - 7, 24, i * 14 - 14, 10); c.closePath(); });
     c.globalAlpha = .45; for (const i of [-2, -1, 1, 2]) stroke(c, light(b, .7), 2, c => { c.moveTo(i * 5, -40 + Math.abs(i) * 3); c.quadraticCurveTo(i * 15, -24, i * 15, 6); }); c.globalAlpha = 1; dots(light(b, .7), -24, -20, 4, -30, -8, 2.8, -14, -31, 3, 30, -26, 2.8, 10, -36, 2.4); stroke(c, f, 3, c => { for (let i = -3; i <= 3; i++) c.lineTo(i * 13, i % 2 ? 11 : 7); });
     eye(c, -8, -10, 10, t, o.sad); face(c, 18, -10, 10, t, o, 5, 5);
@@ -144,60 +155,23 @@ function drawFish(c, kind, t, o = {}) {
   if (o.hat) drawHat(c, kind, o.hat, t);
 }
 
-/* ---------- decorations: stand on 0,0 and rise to about -110 ---------- */
-function drawDecor(c, k, t) {
-  const sway = i => Math.sin(t * 1.3 + i) * 6;
-  if (k === 'grass') for (let i = -3; i <= 3; i++) { const h = 108 - Math.abs(i) * 14; inked(c, ['#3fc77a', '#7be05f', '#23a978'][(i + 3) % 3], c => { c.moveTo(i * 9 - 7, 0); c.bezierCurveTo(i * 9 - 16, -h * .4, i * 12 + sway(i), -h * .7, i * 14 + sway(i) * 1.5, -h); c.bezierCurveTo(i * 14 + sway(i) + 8, -h * .6, i * 9 - 2, -h * .4, i * 9 + 8, 0); }, '#0d6f5e'); }
-  else if (k === 'fan') { const br = (x, y, a, l, w) => { const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; stroke(c, '#ff5f8f', w, c => { c.moveTo(x, y); c.lineTo(X, Y); }); if (w > 3.5) for (const d of [-.42, 0, .42]) br(X, Y, a + d + sway(1) * .004, l * .74, w * .66); else shape(c, '#ffc0d2', oval(X, Y, 3.4, 3.4)); }; br(0, 0, -Math.PI / 2, 38, 13); }
-  else if (k === 'tubes') for (const [x, h, w, q] of [[-28, 58, 24, '#ff9d3c'], [26, 66, 24, '#ffb63c'], [0, 96, 30, '#ff7d4a']]) { inked(c, ramp(c, q, -h, 0), c => { c.moveTo(x - w * .4, 4); c.lineTo(x - w / 2, -h); c.lineTo(x + w / 2, -h); c.lineTo(x + w * .4, 4); }, dark(q, .5)); inked(c, dark(q, .4), oval(x, -h, w / 2 + 3, 7), light(q, .4), 5); }
-  else if (k === 'anemone') { for (let i = -5; i <= 5; i++) { const X = i * 11 + sway(i), Y = -74 + Math.abs(i) * 7; stroke(c, i % 2 ? '#c472f0' : '#e59bff', 10, c => { c.moveTo(i * 5, -16); c.quadraticCurveTo(i * 9, -44, X, Y); }); shape(c, '#fff0a8', oval(X, Y, 6, 6)); } inked(c, ramp(c, '#8a4fd3', -30, 4), blob(-34, 6, -34, -26, 0, -32, 34, -26, 34, 6), '#4b2388'); }
-  else if (k === 'shell') { inked(c, ramp(c, '#ffa9c6', -66, 0), c => { c.moveTo(-12, 0); c.lineTo(-50, -34); for (let i = 0; i < 5; i++) c.quadraticCurveTo(-52 + i * 22, -66 - (2 - Math.abs(i - 2)) * 12, -30 + i * 20, -46 - (2 - Math.abs(i - 1.5)) * 8); c.lineTo(12, 0); c.closePath(); }, '#b83e78'); for (let i = -2; i <= 2; i++) stroke(c, '#ff7ba8', 4, c => { c.moveTo(i * 3, -6); c.lineTo(i * 16, -48 + Math.abs(i) * 6); }); }
-  else if (k === 'arch') { inked(c, ramp(c, '#9c8bd0', -96, 0), c => { c.moveTo(-68, 6); c.bezierCurveTo(-78, -60, -50, -102, 0, -98); c.bezierCurveTo(52, -100, 76, -56, 68, 6); c.lineTo(30, 6); c.bezierCurveTo(38, -40, 24, -58, 0, -58); c.bezierCurveTo(-26, -58, -36, -36, -28, 6); c.closePath(); }, '#4e3d8c'); for (const [x, y, r] of [[-46, -52, 7], [46, -30, 6], [8, -80, 5], [-52, -18, 5]]) shape(c, '#b9abe6', oval(x, y, r * 1.4, r)); for (const [x, y] of [[-36, -82], [40, -76]]) for (let i = -1; i <= 1; i++) stroke(c, '#5ed67e', 6, c => { c.moveTo(x, y); c.lineTo(x + i * 9 + sway(i) * .4, y - 19); }); }
-  else if (k === 'crystal') for (const [x, h, w, q] of [[-28, 58, 24, '#7fd8ff'], [28, 68, 24, '#b79bff'], [0, 106, 32, '#6ff0e0']]) { inked(c, ramp(c, q, -h, 0), poly(x - w / 2, 4, x - w / 2, -h + 20, x, -h, x + w / 2, -h + 20, x + w / 2, 4), dark(q, .5)); shape(c, 'rgba(255,255,255,.55)', poly(x - w / 2 + 3, 0, x - w / 2 + 3, -h + 21, x - 2, -h + 8, x - 5, 0)); shape(c, `rgba(255,255,255,${.5 + .5 * Math.sin(t * 2 + x)})`, star(x + 8, -h + 24, 8, .25)); }
-  else if (k === 'glow') for (const [x, h, r, q] of [[-26, 46, 22, '#ff8ad0'], [28, 58, 22, '#7ad8ff'], [2, 84, 31, '#b98aff']]) { inked(c, '#fff3dc', c => c.roundRect(x - 7, -h, 14, h + 3, 6), '#a88a9c'); const g = c.createRadialGradient(x, -h, 4, x, -h, r * 2); g.addColorStop(0, q + 'aa'); g.addColorStop(1, q + '00'); shape(c, g, oval(x, -h, r * 2, r * 2)); inked(c, ramp(c, q, -h - r, -h + 5), c => { c.moveTo(x - r, -h + 4); c.bezierCurveTo(x - r, -h - r * 1.3, x + r, -h - r * 1.3, x + r, -h + 4); c.quadraticCurveTo(x, -h + 12, x - r, -h + 4); }, dark(q, .5)); for (const [a, b] of [[-.4, -.3], [.3, -.5], [.5, -.05]]) shape(c, '#fff8d8', oval(x + a * r, -h + b * r, 3.6, 3)); }
-  else if (k === 'bottle') { c.save(); c.translate(0, -24); c.rotate(-.1); shape(c, '#c98a4e', c => { c.moveTo(-34, 4); c.lineTo(22, 4); c.lineTo(12, 18); c.lineTo(-26, 18); }); shape(c, '#fff6e0', poly(-8, -20, -8, 1, -28, 1)); shape(c, '#ff7d6b', poly(-4, -22, -4, 1, 16, 1)); inked(c, 'rgba(190,255,240,.35)', c => c.roundRect(-52, -30, 86, 54, 24), '#3a9a94', 3); inked(c, 'rgba(190,255,240,.5)', c => c.roundRect(33, -12, 22, 18, 4), '#3a9a94', 3); inked(c, '#d39a5c', c => c.roundRect(54, -10, 12, 14, 3), '#85552b'); shape(c, 'rgba(255,255,255,.7)', oval(-18, -22, 24, 3.5)); c.restore(); }
-  else { // lighthouse
-    const g = c.createRadialGradient(0, -108, 4, 0, -108, 54); g.addColorStop(0, `rgba(255,240,140,${.6 + .3 * Math.sin(t * 2)})`); g.addColorStop(1, 'rgba(255,240,140,0)'); shape(c, g, oval(0, -108, 54, 54));
-    inked(c, '#8f83c4', blob(-48, 8, -38, -16, 0, -20, 38, -16, 48, 8), '#4e3d8c'); const p = poly(-25, -10, -16, -92, 16, -92, 25, -10); inked(c, '#fff8ec', p, '#6a4a7c');
-    c.save(); c.beginPath(); p(c); c.clip(); shape(c, '#ff6b7d', c => { c.rect(-30, -78, 60, 17); c.rect(-30, -44, 60, 17); }); c.restore();
-    inked(c, '#fff27a', c => c.rect(-12, -116, 24, 22), '#6a4a7c'); inked(c, '#3fa8d8', poly(-20, -114, 0, -136, 20, -114), '#1f5a86'); inked(c, '#3fa8d8', c => c.roundRect(-21, -96, 42, 7, 3), '#1f5a86'); inked(c, '#7a4b8c', c => c.roundRect(-7, -25, 14, 17, [7, 7, 0, 0]), '#4b2a5c', 2);
-  }
-}
+/* ---------- Pip and coins ---------- */
 // Pip the clam collects coins; it opens as it fills.
 function drawClam(c, full, t) {
-  const up = full > .15 ? .25 + full * .45 + Math.sin(t * 2) * .03 : .06;
-  c.save(); c.translate(-44, -20); c.rotate(-up); inked(c, ramp(c, '#8fa4ff', -56, 0), c => { c.moveTo(0, 4); c.bezierCurveTo(2, -52, 84, -58, 94, 0); for (let i = 4; i > 0; i--) c.quadraticCurveTo(i * 22 - 5, 14, i * 22 - 17, 2); }, '#3f479c'); for (let i = 1; i < 4; i++) stroke(c, '#6d80ec', 4, c => { c.moveTo(46, -34); c.lineTo(i * 23, -6); }); c.restore();
-  if (full > .15) { shape(c, '#ff9fbf', oval(2, -20, 40, 11)); for (let i = 0; i < Math.ceil(full * 8); i++) coin(c, -28 + i * 8, -25 - (i % 3) * 7, 8); }
-  inked(c, ramp(c, '#8fa4ff', -24, 6), c => { c.moveTo(-46, -20); for (let i = 0; i < 4; i++) c.quadraticCurveTo(-34 + i * 24, -8, -22 + i * 24, -20); c.bezierCurveTo(46, 14, -40, 14, -46, -20); }, '#3f479c');
-  for (const x of [-12, 14]) { shape(c, '#3a1f5c', oval(x, -4, 4, 5)); shape(c, '#fff', oval(x + 1.4, -6, 1.5, 1.6)); } stroke(c, '#3a1f5c', 2, c => { c.moveTo(-3, 0); c.quadraticCurveTo(1, 4, 5, 0); });
+  const up = Math.max(pipGulp > 0 ? .85 : 0, full > .15 ? .3 + full * .45 + Math.sin(t * 2) * .03 : .08), A = '#7f8fc4', ink = '#38366b';
+  // One ridged half-shell, hinge at 0,0; m is 1 for the lid and -1 for the base
+  const half = (m, tall) => {
+    const p = c => { c.moveTo(0, 0); c.bezierCurveTo(4, -tall * m * 1.05, 82, -tall * m * 1.2, 96, -4 * m); for (let k = 6; k > 0; k--) c.quadraticCurveTo(k * 15 + 1, 6 * m, k * 15 - 7, -2 * m); c.closePath(); };
+    const g = c.createLinearGradient(0, -tall, 30, tall * .5); g.addColorStop(0, light(A, .5)); g.addColorStop(.5, A); g.addColorStop(1, dark(A, .5)); shape(c, g, p); c.save(); c.beginPath(); p(c); c.clip();
+    for (let k = 0; k < 8; k++) { const x = 6 + k * 12.5; stroke(c, alpha(ink, .4), 1.8, c => { c.moveTo(44, -tall * m); c.quadraticCurveTo((x + 44) / 2 + (x - 48) * .3, -tall * m * .6, x, 2 * m); }); stroke(c, 'rgba(255,255,255,.35)', 2.4, c => { c.moveTo(46, -tall * m); c.quadraticCurveTo((x + 48) / 2 + (x - 48) * .3, -tall * m * .6, x + 5, 2 * m); }); }
+    for (let k = 1; k < 4; k++) stroke(c, alpha(ink, .2), 2, c => c.ellipse(48, -tall * m, 16 * k + 4, tall * .26 * k, 0, 0, TAU)); c.restore(); stroke(c, ink, 1.6, p);
+  };
+  shape(c, 'rgba(30,20,50,.25)', oval(2, 5, 54, 8));
+  c.save(); c.translate(-46, -20); c.rotate(-up); if (up > .15) shape(c, ramp(c, '#f3c6d2', -8, 12), c => { c.moveTo(4, 0); c.quadraticCurveTo(48, 20, 94, -4); c.quadraticCurveTo(48, -8, 4, 0); }); half(1, 46); c.restore();
+  if (up > .15) { shape(c, ramp(c, '#e58fa8', -30, -8), oval(2, -19, 43, 11)); shape(c, 'rgba(255,255,255,.35)', oval(-6, -24, 24, 3)); }
+  if (full > .15) for (let i = 0; i < Math.ceil(full * 9); i++) coin(c, -30 + i * 7.6, -25 - (i % 3) * 7, 8);
+  c.save(); c.translate(-46, -18); half(-1, 23); c.restore();
+  for (const x of [-13, 15]) { shape(c, '#1d1430', oval(x, -4, 4.4, 5.2)); shape(c, '#fff', oval(x + 1.4, -6, 1.7, 1.8)); } stroke(c, '#1d1430', 1.8, c => { c.moveTo(-4, 0); c.quadraticCurveTo(1, 4, 6, 0); });
 }
 function coin(c, x, y, r) { inked(c, '#ffd23e', oval(x, y, r, r), '#c97a10', Math.max(1.4, r * .16)); shape(c, '#fff0a0', oval(x, y, r * .66, r * .66)); shape(c, '#eda420', star(x, y, r * .5)); }
 
-/* ---------- scenes ---------- */
-const THEMES = {
-  lagoon: { name: 'Sunny Lagoon', sky: ['#b8fff0', '#3fd3e0', '#1a86cc'], far: '#2aa5cf', near: '#1b86ba', sand: '#ffe3a1', plant: ['#2fbf8f', '#ff8fae', '#ffb347'] },
-  sunset: { name: 'Sunset Cove', sky: ['#ffe3a8', '#ff9fa8', '#8a5fd0'], far: '#d97ac0', near: '#a35fc4', sand: '#ffd0b0', plant: ['#ff7d9c', '#ffc45c', '#7f6be0'] },
-  kelp: { name: 'Kelp Garden', sky: ['#efffb0', '#63d69a', '#137c78'], far: '#35ae84', near: '#1d8c74', sand: '#e9dc9a', plant: ['#8fdc4a', '#2fae5c', '#ffd35c'] },
-  midnight: { name: 'Midnight Glow', sky: ['#6f8cf5', '#4148b8', '#1d1a5e'], far: '#3a3a9c', near: '#2b2a7c', sand: '#a99be8', plant: ['#5cf0e0', '#ff7de0', '#ffe66b'] },
-};
-function drawScene(g, W, H, u, t, themeKey) {
-  const T = THEMES[themeKey], sky = g.createLinearGradient(0, 0, 0, H);
-  T.sky.forEach((q, i) => sky.addColorStop(i / 2, q)); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 6; i++) { const x = W * (i * .19 - .02) + Math.sin(t * .25 + i * 2) * W * .03, b = g.createLinearGradient(0, 0, 0, H * .85); b.addColorStop(0, 'rgba(255,255,230,.36)'); b.addColorStop(1, 'rgba(255,255,230,0)'); shape(g, b, poly(x, 0, x + W * .06, 0, x + W * .22, H * .85, x + W * .05, H * .85)); }
-  // Tiny shoal far away
-  g.globalAlpha = .4; for (let i = 0; i < 9; i++) { const x = ((t * 14 + i * 27) % (W + 300)) - 60 + (i % 3) * 14, y = H * .3 + (i * 37 % 60) + Math.sin(t + i) * 5; shape(g, T.near, oval(x, y, 9 * u, 4.5 * u)); shape(g, T.near, poly(x - 7 * u, y, x - 15 * u, y - 5 * u, x - 15 * u, y + 5 * u)); } g.globalAlpha = 1;
-  // Reef layers with round coral heads
-  const reef = (color, base, amp, seed) => { shape(g, color, c => { c.moveTo(0, H); c.lineTo(0, H * base); for (let i = 0; i < 8; i++) { const h = Math.sin(i * 2.4 + seed) * amp; c.bezierCurveTo(W * i / 8 + W * .02, H * (base - .06 + h), W * (i + 1) / 8 - W * .02, H * (base - .06 + h), W * (i + 1) / 8, H * (base + Math.sin(i * 1.7 + seed) * .02)); } c.lineTo(W, H); }); };
-  g.globalAlpha = .6; reef(T.far, .66, .12, 1); g.globalAlpha = .85; reef(T.near, .77, .08, 4); g.globalAlpha = 1;
-  // Kelp at the sides
-  for (let i = 0; i < 14; i++) {
-    const side = i % 2, x = side ? W * (1 - (i * .013 + .005)) : W * (i * .013 + .005), h = H * (.24 + (i * .37 % 1) * .3), q = T.plant[i % 3];
-    const pt = k => [x + Math.sin(t * .9 + i + k * 3) * 12 * u * k, H * .94 - h * k];
-    stroke(g, dark(q, .25), 6 * u, c => { for (let k = 0; k <= 1; k += .1) c.lineTo(...pt(k)); });
-    for (let k = .15; k < 1; k += .14) { const [a, b] = pt(k); for (const s of [-1, 1]) shape(g, q, oval(a + s * 11 * u, b, 12 * u, 5 * u, s * -.5)); }
-  }
-  const sand = g.createLinearGradient(0, H * .84, 0, H); sand.addColorStop(0, light(T.sand, .4)); sand.addColorStop(1, dark(T.sand, .15));
-  shape(g, sand, c => { c.moveTo(0, H); c.lineTo(0, H * .87); c.quadraticCurveTo(W * .27, H * .82, W * .52, H * .87); c.quadraticCurveTo(W * .8, H * .91, W, H * .85); c.lineTo(W, H); });
-  for (let i = 0; i < 8; i++) stroke(g, dark(T.sand, .12), 2.5 * u, c => { const x = W * (.04 + i * .125), y = H * (.91 + (i * .4 % 1) * .06); c.moveTo(x, y); c.quadraticCurveTo(x + 20 * u, y - 7 * u, x + 42 * u, y); c.quadraticCurveTo(x + 60 * u, y + 6 * u, x + 78 * u, y); });
-  for (let i = 0; i < 26; i++) { const x = W * (i * .6180339 % 1), y = H * (.91 + (i * .37 % 1) * .08), q = ['#ff9fae', '#fffaf0', '#9be4dc', '#ffc56b'][i % 4]; if (i % 7) inked(g, q, oval(x, y, 7 * u, 5 * u), dark(q, .3), 1.4); else inked(g, '#ff8a5c', star(x, y, 13 * u, .5), '#c24a2a', 1.8); }
-}
