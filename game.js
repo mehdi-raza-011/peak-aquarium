@@ -91,6 +91,7 @@ const need = () => 40 + S.level * 35, capacity = () => Math.min(24, 6 + S.level 
 const kindName = f => (f.look && f.look.pat ? { spots: 'Spotted ', stripes: 'Striped ', stars: 'Starry ' }[f.look.pat] : '') + SPECIES[f.kind].name;
 
 function addXp(n) {
+  if (S.keeper) return;
   S.xp += n; let up = false;
   while (S.xp >= need()) { S.xp -= need(); S.level++; S.coins += 15 * S.level; up = true; }
   if (up) levelUp();
@@ -302,7 +303,7 @@ function show(name, arg) {
 
 /* ---------- actions ---------- */
 function clearTank() { pellets = []; bubbles = []; parts = []; selected = null; }
-function pay(n) { if (S.coins < n) { say(`You need ${n - S.coins} more coins.`); beep([200, 160]); return false; } S.coins -= n; return true; }
+function pay(n) { if (S.keeper) return true; if (S.coins < n) { say(`You need ${n - S.coins} more coins.`); beep([200, 160]); return false; } S.coins -= n; return true; }
 function room() { if (mine().fish.length + mine().eggs.length >= capacity()) { say('This tank is full. Sell a fish, level up or use another tank.'); return false; } return true; }
 function buyFish(k) { if (!room() || !pay(SPECIES[k].cost)) return; const f = newFish(k); f.y = .12; mine().fish.push(f); sparkle(f); beep([330, 440, 554]); say(`Welcome home, ${f.name}!`); save(); show(null); addXp(5); }
 function buyDecor(k) { if (mine().decor.length >= 14) return say('The sand is full. Tap a piece to sell it.'); if (!pay(DECOR[k].cost)) return; const d = { kind: k, x: rnd(.12, .8), y: rnd(-.035, .05) }; mine().decor.push(d); burst('star', d.x * W, floorY() - 50, 16); beep([330, 440, 554]); say(`${DECOR[k].name} placed. Drag it where you like.`); save(); show(null); if (DECOR[k].cost) addXp(8); }
@@ -395,6 +396,23 @@ cv.addEventListener('contextmenu', e => { e.preventDefault(); if (arcade) return
 $('#party').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (arcade) return quitArcade(); if ($('#party').hidden && !view) setTool('hand'); $('#party').hidden = true; show(null); } const n = SIGNALS.findIndex(x => x[0] === e.key); if (practice && n >= 0) { e.preventDefault(); signal(n); } });
 
+/* ---------- the keeper's door ---------- */
+const DOOR = { salt: '5c757fd1343fa14a25c76a53d44bb120', mark: '356a6e505029d858f0d9874b5d33fb528b9e956d404b5b22c29e2619c97f7b7a' }, PLENTY = 999999;
+async function fits(word) {
+  const hex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), key = await crypto.subtle.importKey('raw', new TextEncoder().encode(word.trim().toLowerCase()), 'PBKDF2', false, ['deriveBits']);
+  const out = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hex(DOOR.salt), iterations: 400000 }, key, 256); return [...new Uint8Array(out)].map(x => x.toString(16).padStart(2, '0')).join('') === DOOR.mark;
+}
+function keeper(on) {
+  if (on) { S.was = { coins: S.coins, level: S.level, xp: S.xp }; S.keeper = true; S.coins = PLENTY; S.level = 99; S.xp = 0; beep([392, 494, 587, 784, 988]); for (let i = 0; i < 70; i++) burst('confetti', rnd(0, W), rnd(-H * .4, 0), 1); say('Welcome, boss! Everything is unlocked.'); }
+  else { Object.assign(S, S.was); delete S.was; S.keeper = false; shown = S.coins; say('Back to normal. Your old coins and level are back.'); } save(); show(null); dockState();
+}
+EXTRA.door = (title, text) => {
+  if (S.keeper) { title('Admin'); text('Coins never run out and everything is unlocked.'); return panel.append(el('div', { className: 'acts' }, btn('Turn admin off', () => keeper(false)))); }
+  title('Hello there'); const input = el('input', { type: 'password', autocomplete: 'off', ariaLabel: 'Passcode' }), info = el('p', { role: 'status' }), go = btn('Enter', null, 'go'); input.style.width = '240px';
+  panel.append(el('form', { className: 'acts', onsubmit: async e => { e.preventDefault(); if (go.disabled) return; go.disabled = true; info.textContent = 'Checking...'; let ok = false; try { ok = await fits(input.value); } catch (err) { /* needs a secure page */ } if (view !== 'door') return; if (ok) return keeper(true); go.disabled = false; info.textContent = 'Nope.'; input.value = ''; input.focus(); beep([200, 160]); } }, input, go), info); input.focus();
+};
+{ let taps = []; $('h1 span').addEventListener('click', () => { const now = performance.now(); taps = taps.filter(t => now - t < 3000); taps.push(now); if (taps.length >= 7 && !arcade) { taps = []; show('door'); } }); }
+
 /* ---------- loop ---------- */
 function resize() { const r = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth || 1; H = cv.clientHeight || 1; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); }
 let opened = false; new ResizeObserver(() => { resize(); if (opened && !arcade) draw(); }).observe(cv);
@@ -402,8 +420,8 @@ let last = performance.now(), slow = 0, shown = 0;
 const HUD = ['#coins', '#level', '#clean'].map($), xpBar = $('#xp'), put = (e, v) => { if (e.was !== v) { e.was = v; e.textContent = v; } };
 function frame(now) {
   if (opened && now - last < 9) return requestAnimationFrame(frame); // very fast screens: every other frame is plenty
-  const dt = Math.min(.1, (now - last) / 1000); last = now; step(dt); if (arcade) arcadeFrame(dt); else if (opened) draw(); opened = true; // the first frame only shows the buttons, so the page appears at once
-  shown += (S.coins - shown) * Math.min(1, dt * 7); if (Math.abs(S.coins - shown) < 1) shown = S.coins; put(HUD[0], Math.round(shown)); put(HUD[1], S.level); put(HUD[2], Math.round(cleanOf(T()) * 100) + '%'); const xp = (S.xp / need() * 100).toFixed(1) + '%'; if (xpBar.was !== xp) xpBar.style.width = xpBar.was = xp;
+  const dt = Math.min(.1, (now - last) / 1000); last = now; step(dt); if (S.keeper) S.coins = PLENTY; if (arcade) arcadeFrame(dt); else if (opened) draw(); opened = true; // the first frame only shows the buttons, so the page appears at once
+  shown += (S.coins - shown) * Math.min(1, dt * 7); if (Math.abs(S.coins - shown) < 1) shown = S.coins; put(HUD[0], S.keeper ? '\u221e' : Math.round(shown)); put(HUD[1], S.keeper ? 'MAX' : S.level); put(HUD[2], Math.round(cleanOf(T()) * 100) + '%'); const xp = (S.xp / need() * 100).toFixed(1) + '%'; if (xpBar.was !== xp) xpBar.style.width = xpBar.was = xp;
   if (check) { check.t += dt * (.75 + check.f.rank * .2 + check.hits * .1); const m = check.t % 2; check.pos = m < 1 ? m : 2 - m; check.pin.style.left = check.pos * 100 + '%'; }
   if ((slow += dt) > 5) { slow = 0; daily(); checkBadges(); dockState(); save(); }
   requestAnimationFrame(frame);
